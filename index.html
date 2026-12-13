@@ -1,0 +1,3258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KeyChord Studio — 20-Pad Custom Chord Synth & Sheet Prompter</title>
+    <!-- Tone.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        /* ==========================================================================
+           1. 기본 리셋 및 다크 스튜디오 테마 토큰 (100% Pure Vanilla CSS)
+           ========================================================================== */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg-main: #0b0f19;
+            --bg-panel: #111827;
+            --bg-panel-alt: #1e293b;
+            --bg-input: #0f172a;
+            --bg-pad: #161f32;
+            --bg-pad-hover: #1e293b;
+            --border-color: #1f2937;
+            --border-light: #334155;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+
+            --accent-cyan: #38bdf8;
+            --accent-cyan-glow: rgba(56, 189, 248, 0.35);
+            --accent-amber: #f59e0b;
+            --accent-amber-glow: rgba(245, 158, 11, 0.32);
+            --accent-violet: #a78bfa;
+            --accent-violet-glow: rgba(167, 139, 250, 0.35);
+            --accent-indigo: #818cf8;
+            --accent-green: #22c55e;
+            --accent-red: #f43f5e;
+
+            --radius-lg: 12px;
+            --radius-md: 8px;
+            --radius-sm: 6px;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            min-height: 100vh;
+            line-height: 1.4;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 전체 앱 컨테이너 */
+        .app-container {
+            max-width: 1140px;
+            margin: 0 auto;
+            padding: 14px 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* 공통 카드 패널 */
+        .panel {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 12px 15px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        /* 공통 버튼 & 폼 컨트롤 */
+        button, select, input {
+            font-family: inherit;
+            color: var(--text-main);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 6px 11px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-light);
+            background-color: var(--bg-panel-alt);
+            color: var(--text-main);
+            cursor: pointer;
+            transition: background-color 0.14s, border-color 0.14s, box-shadow 0.14s, transform 0.08s;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background-color: #273549;
+            border-color: #475569;
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        .btn-sm {
+            padding: 5px 9px;
+            font-size: 11px;
+        }
+
+        .btn-audio {
+            background-color: rgba(245, 158, 11, 0.15);
+            border-color: rgba(245, 158, 11, 0.65);
+            color: #fbbf24;
+            padding: 7px 14px;
+            font-size: 12.5px;
+        }
+
+        .btn-audio:hover {
+            background-color: rgba(245, 158, 11, 0.25);
+        }
+
+        .btn-audio.ready {
+            background-color: rgba(34, 197, 94, 0.15);
+            border-color: rgba(34, 197, 94, 0.65);
+            color: #4ade80;
+            cursor: default;
+        }
+
+        .btn-active-cyan {
+            background-color: rgba(56, 189, 248, 0.16);
+            border-color: var(--accent-cyan);
+            color: #7dd3fc;
+        }
+
+        .btn-active-amber {
+            background-color: rgba(245, 158, 11, 0.18);
+            border-color: var(--accent-amber);
+            color: #fcd34d;
+        }
+
+        .btn-active-green {
+            background-color: rgba(34, 197, 94, 0.16);
+            border-color: var(--accent-green);
+            color: #86efac;
+        }
+
+        .btn-primary {
+            background-color: var(--accent-cyan);
+            border-color: var(--accent-cyan);
+            color: #08121e;
+            font-weight: 700;
+        }
+
+        .btn-primary:hover {
+            background-color: #7dd3fc;
+            border-color: #7dd3fc;
+        }
+
+        .btn-danger {
+            background-color: rgba(244, 63, 94, 0.12);
+            border-color: rgba(244, 63, 94, 0.45);
+            color: #fda4af;
+        }
+
+        .btn-danger:hover {
+            background-color: rgba(244, 63, 94, 0.24);
+        }
+
+        .select-ctrl, .input-ctrl {
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            padding: 6px 10px;
+            font-size: 12px;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        .select-ctrl:focus, .input-ctrl:focus {
+            border-color: var(--accent-cyan);
+        }
+
+        /* ==========================================================================
+           2. 상단 컨트롤 바
+           ========================================================================== */
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .brand-title {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+        }
+
+        .brand-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--accent-amber);
+            display: inline-block;
+        }
+
+        .btn-audio.ready .status-dot {
+            background-color: var(--accent-green);
+            box-shadow: 0 0 8px var(--accent-green);
+        }
+
+        .controls-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .ctrl-item {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .ctrl-label {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .slider-ctrl {
+            width: 92px;
+            accent-color: var(--accent-cyan);
+            cursor: pointer;
+        }
+
+        .sub-bar {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .inline-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .oct-badge {
+            min-width: 32px;
+            text-align: center;
+            padding: 4px 8px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--accent-cyan);
+        }
+
+        /* ==========================================================================
+           3. 텍스트 악보 프롬프터 패널
+           ========================================================================== */
+        .sheet-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .sheet-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .section-title {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .dot-indigo {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--accent-indigo);
+            box-shadow: 0 0 8px var(--accent-indigo);
+        }
+
+        .dot-cyan {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--accent-cyan);
+            box-shadow: 0 0 8px var(--accent-cyan);
+        }
+
+        .dot-violet {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--accent-violet);
+            box-shadow: 0 0 8px var(--accent-violet);
+        }
+
+        .sheet-input-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .sheet-input {
+            flex: 1;
+            min-width: 240px;
+            font-size: 12.5px;
+            padding: 8px 12px;
+        }
+
+        .sheet-cards {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            align-items: center;
+            min-height: 48px;
+        }
+
+        .sheet-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 64px;
+            padding: 6px 9px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: border-color 0.14s, box-shadow 0.14s, transform 0.1s, opacity 0.14s;
+        }
+
+        .sheet-card:hover {
+            border-color: var(--border-light);
+        }
+
+        .sheet-card.current {
+            border-color: var(--accent-cyan);
+            background-color: rgba(56, 189, 248, 0.15);
+            box-shadow: 0 0 12px var(--accent-cyan-glow);
+            transform: translateY(-2px);
+        }
+
+        .sheet-card.done {
+            opacity: 0.42;
+        }
+
+        .sheet-card-key {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .sheet-card.current .sheet-card-key {
+            color: var(--accent-cyan);
+        }
+
+        .sheet-card-chord {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-top: 1px;
+        }
+
+        .sheet-bar {
+            width: 2px;
+            height: 32px;
+            background-color: var(--border-light);
+            border-radius: 2px;
+            margin: 0 2px;
+        }
+
+        /* ==========================================================================
+           4. 20-Pad 코드 덱 (3줄 고정 CSS Grid)
+           ========================================================================== */
+        .pad-deck {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+
+        .pad-row-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            padding: 0 2px;
+        }
+
+        .pad-row-hint {
+            font-size: 11px;
+            color: var(--text-dim);
+        }
+
+        .grid-6 {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 9px;
+        }
+
+        .grid-8 {
+            display: grid;
+            grid-template-columns: repeat(8, minmax(0, 1fr));
+            gap: 9px;
+        }
+
+        @media (max-width: 860px) {
+            .grid-6 {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+            .grid-8 {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 500px) {
+            .grid-6,
+            .grid-8 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        .chord-pad {
+            position: relative;
+            min-height: 92px;
+            padding: 8px 9px;
+            background-color: var(--bg-pad);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform 0.08s ease, border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+        }
+
+        .chord-pad:hover {
+            background-color: var(--bg-pad-hover);
+            border-color: var(--border-light);
+        }
+
+        /* 행별 은은한 액센트 라인 */
+        .chord-pad.row-top {
+            border-top: 2px solid rgba(129, 140, 248, 0.55);
+        }
+        .chord-pad.row-mid {
+            border-top: 2px solid rgba(56, 189, 248, 0.55);
+        }
+        .chord-pad.row-bot {
+            border-top: 2px solid rgba(167, 139, 250, 0.6);
+        }
+
+        .chord-pad.edit-mode {
+            border-style: dashed;
+            border-color: rgba(245, 158, 11, 0.75);
+        }
+
+        /* 눌림(Active) 상태 */
+        .chord-pad.active {
+            transform: scale(0.97);
+            background-color: rgba(56, 189, 248, 0.16);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 16px var(--accent-cyan-glow), inset 0 0 10px rgba(56, 189, 248, 0.16);
+        }
+
+        .chord-pad.row-bot.active {
+            background-color: rgba(167, 139, 250, 0.18);
+            border-color: var(--accent-violet);
+            box-shadow: 0 0 16px var(--accent-violet-glow), inset 0 0 10px rgba(167, 139, 250, 0.18);
+        }
+
+        /* 양손 분리 모드: 현재 선택(Latch)된 코드 패드 표시 */
+        .chord-pad.latched {
+            border-color: var(--accent-amber);
+            background-color: rgba(245, 158, 11, 0.14);
+            box-shadow: 0 0 14px var(--accent-amber-glow), inset 0 0 8px rgba(245, 158, 11, 0.14);
+        }
+
+        /* 오른손 주법 컨트롤러 패널 */
+        .rh-panel {
+            display: none;
+            flex-direction: column;
+            gap: 9px;
+            border-color: rgba(245, 158, 11, 0.45);
+        }
+
+        .rh-panel.visible {
+            display: flex;
+        }
+
+        .rh-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .rh-selected-badge {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--accent-amber);
+            background-color: rgba(245, 158, 11, 0.14);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            border-radius: var(--radius-sm);
+            padding: 3px 9px;
+        }
+
+        .rh-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        @media (max-width: 720px) {
+            .rh-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        .rh-btn {
+            padding: 10px 8px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            cursor: pointer;
+            transition: transform 0.08s, border-color 0.12s, background-color 0.12s, box-shadow 0.12s;
+            touch-action: manipulation;
+        }
+
+        .rh-btn:hover {
+            border-color: var(--accent-amber);
+            background-color: rgba(245, 158, 11, 0.08);
+        }
+
+        .rh-btn.active {
+            transform: scale(0.96);
+            border-color: var(--accent-amber);
+            background-color: rgba(245, 158, 11, 0.22);
+            box-shadow: 0 0 14px var(--accent-amber-glow);
+        }
+
+        .rh-btn-key {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--accent-amber);
+        }
+
+        .rh-btn-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .rh-btn-desc {
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+
+        .pad-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+        }
+
+        .pad-key-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 22px;
+            height: 20px;
+            padding: 0 6px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-sm);
+            font-size: 11px;
+            font-weight: 800;
+            color: #ffffff;
+        }
+
+        .row-bot .pad-key-badge {
+            border-color: rgba(167, 139, 250, 0.5);
+            color: #ddd6fe;
+        }
+
+        .pad-custom-dot {
+            font-size: 9px;
+            font-weight: 700;
+            color: var(--accent-amber);
+            background-color: rgba(245, 158, 11, 0.14);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+
+        .pad-edit-btn {
+            width: 22px;
+            height: 22px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-input);
+            color: var(--text-muted);
+            font-size: 11px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: color 0.12s, border-color 0.12s, background-color 0.12s;
+        }
+
+        .pad-edit-btn:hover {
+            color: var(--accent-amber);
+            border-color: var(--accent-amber);
+            background-color: rgba(245, 158, 11, 0.12);
+        }
+
+        .pad-chord-name {
+            font-size: 14px;
+            font-weight: 800;
+            color: #ffffff;
+            text-align: center;
+            word-break: break-word;
+            line-height: 1.15;
+            margin: 4px 0 3px;
+        }
+
+        .pad-notes {
+            font-size: 9.5px;
+            color: var(--text-muted);
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* ==========================================================================
+           5. 하단 4옥타브 미니 피아노 비주얼라이저 (C2 ~ C6, 29 White Keys)
+           ========================================================================== */
+        .piano-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .now-playing-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .now-playing-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .now-chord-badge {
+            min-width: 84px;
+            text-align: center;
+            padding: 4px 10px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            font-size: 14px;
+            font-weight: 800;
+            color: #ffffff;
+        }
+
+        .now-notes-text {
+            font-size: 12px;
+            color: var(--accent-cyan);
+        }
+
+        .legend-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .legend-swatch {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+
+        .toast-msg {
+            font-size: 12px;
+            font-weight: 600;
+            color: #4ade80;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .piano-wrapper {
+            width: 100%;
+            height: 84px;
+            position: relative;
+            background-color: #090d16;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .piano-white-layer {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        .white-key {
+            flex: 1;
+            height: 100%;
+            background-color: #f8fafc;
+            border-right: 1px solid #cbd5e1;
+            position: relative;
+            transition: background-color 0.08s;
+        }
+
+        .white-key:last-child {
+            border-right: none;
+        }
+
+        .white-key .c-label {
+            position: absolute;
+            bottom: 4px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 9px;
+            font-weight: 700;
+            color: #64748b;
+            pointer-events: none;
+        }
+
+        .white-key.active {
+            background-color: var(--accent-cyan);
+        }
+
+        .white-key.active .c-label {
+            color: #082f49;
+        }
+
+        .white-key.active-bass {
+            background-color: var(--accent-amber);
+        }
+
+        .white-key.active-bass .c-label {
+            color: #451a03;
+        }
+
+        .piano-black-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .black-key {
+            position: absolute;
+            top: 0;
+            width: calc((100% / 29) * 0.62);
+            height: 58%;
+            background-color: #0f172a;
+            border: 1px solid #020617;
+            border-top: none;
+            border-radius: 0 0 4px 4px;
+            z-index: 2;
+            transition: background-color 0.08s;
+        }
+
+        .black-key.active {
+            background-color: #0284c7;
+            border-color: var(--accent-cyan);
+        }
+
+        .black-key.active-bass {
+            background-color: #d97706;
+            border-color: var(--accent-amber);
+        }
+
+        /* ==========================================================================
+           6. 커스텀 코드 편집 모달 (기본 숨김)
+           ========================================================================== */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background-color: rgba(0, 0, 0, 0.74);
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-box {
+            width: 100%;
+            max-width: 480px;
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-header {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .modal-tabs {
+            display: flex;
+            gap: 6px;
+            padding: 12px 18px 0;
+        }
+
+        .modal-tab {
+            flex: 1;
+            padding: 8px 6px;
+            font-size: 12px;
+            font-weight: 700;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-input);
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.14s;
+        }
+
+        .modal-tab.active {
+            background-color: rgba(56, 189, 248, 0.16);
+            border-color: var(--accent-cyan);
+            color: #7dd3fc;
+        }
+
+        .modal-body {
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .tab-panel {
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tab-panel.active {
+            display: flex;
+        }
+
+        .form-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .field-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .error-text {
+            font-size: 11px;
+            color: var(--accent-red);
+            display: none;
+        }
+
+        .error-text.show {
+            display: block;
+        }
+
+        .preview-box {
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .preview-chord {
+            font-size: 17px;
+            font-weight: 800;
+            color: #ffffff;
+        }
+
+        .preview-notes {
+            font-size: 12px;
+            color: var(--accent-cyan);
+            margin-top: 2px;
+        }
+
+        .modal-footer {
+            padding: 12px 18px;
+            background-color: #0d1321;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        /* 자동 할당 & 조합 관리 모달 전용 스타일 */
+        .modal-box-lg {
+            max-width: 560px;
+        }
+
+        .textarea-ctrl {
+            width: 100%;
+            min-height: 84px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            padding: 9px 11px;
+            font-size: 12.5px;
+            color: var(--text-main);
+            outline: none;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        .textarea-ctrl:focus {
+            border-color: var(--accent-cyan);
+        }
+
+        .checkbox-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .checkbox-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            color: var(--text-muted);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .checkbox-label input {
+            accent-color: var(--accent-cyan);
+            cursor: pointer;
+        }
+
+        .assign-preview-box {
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .assign-chip-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        .assign-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 7px;
+            background-color: var(--bg-panel-alt);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-sm);
+            font-size: 11px;
+        }
+
+        .assign-chip-key {
+            color: var(--accent-cyan);
+            font-weight: 800;
+        }
+
+        .preset-save-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .preset-save-row .input-ctrl {
+            flex: 1;
+        }
+
+        .preset-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+
+        .preset-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+        }
+
+        .preset-item-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .preset-item-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .preset-item-meta {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .preset-empty {
+            text-align: center;
+            padding: 20px 12px;
+            font-size: 12px;
+            color: var(--text-dim);
+            background-color: var(--bg-input);
+            border: 1px dashed var(--border-color);
+            border-radius: var(--radius-md);
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 1. 상단 컨트롤 바 -->
+        <header class="panel">
+            <div class="top-bar">
+                <div class="brand-group">
+                    <div>
+                        <div class="brand-title">KeyChord Studio</div>
+                        <div class="brand-sub">20-Pad Custom Chord Synth &amp; Sheet Prompter</div>
+                    </div>
+                    <button id="audioStartBtn" class="btn btn-audio">
+                        <span class="status-dot"></span>
+                        <span id="audioBtnText">Audio Start</span>
+                    </button>
+                </div>
+
+                <div class="controls-group">
+                    <!-- 악기 선택 -->
+                    <div class="ctrl-item">
+                        <label class="ctrl-label" for="instrumentSelect">
+                            <span>Instrument</span>
+                            <span id="sampleStatus" style="color: #fbbf24;">대기 중</span>
+                        </label>
+                        <select id="instrumentSelect" class="select-ctrl">
+                            <option value="piano">🎹 Grand Piano</option>
+                            <option value="ep">✨ Electric Piano</option>
+                            <option value="strings">🎻 String Pad</option>
+                            <option value="guitar">🎸 Acoustic Pluck</option>
+                            <option value="lead">⚡ Synth Lead</option>
+                        </select>
+                    </div>
+
+                    <!-- 스케일 키 선택 -->
+                    <div class="ctrl-item">
+                        <label class="ctrl-label" for="keySelect"><span>Key</span></label>
+                        <select id="keySelect" class="select-ctrl mono">
+                            <option value="C" selected>C</option>
+                            <option value="C#">C#</option>
+                            <option value="D">D</option>
+                            <option value="Eb">Eb</option>
+                            <option value="E">E</option>
+                            <option value="F">F</option>
+                            <option value="F#">F#</option>
+                            <option value="G">G</option>
+                            <option value="Ab">Ab</option>
+                            <option value="A">A</option>
+                            <option value="Bb">Bb</option>
+                            <option value="B">B</option>
+                        </select>
+                    </div>
+
+                    <!-- 볼륨 슬라이더 -->
+                    <div class="ctrl-item">
+                        <label class="ctrl-label" for="volumeSlider">
+                            <span>Volume</span>
+                            <span id="volVal" class="mono" style="color: var(--accent-cyan);">-4 dB</span>
+                        </label>
+                        <input id="volumeSlider" type="range" min="-30" max="3" step="1" value="-4" class="slider-ctrl">
+                    </div>
+
+                    <!-- 리버브 슬라이더 -->
+                    <div class="ctrl-item">
+                        <label class="ctrl-label" for="reverbSlider">
+                            <span>Reverb</span>
+                            <span id="reverbVal" class="mono" style="color: var(--accent-violet);">28%</span>
+                        </label>
+                        <input id="reverbSlider" type="range" min="0" max="100" step="1" value="28" class="slider-ctrl">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 서브 컨트롤 바: 옥타브([ / ] 또는 ↑ / ↓) / 서스테인 / 편집 / 전체 초기화 -->
+            <div class="sub-bar">
+                <div class="inline-group">
+                    <span class="ctrl-label" style="margin-right: 2px;">Octave</span>
+                    <button id="octDownBtn" class="btn btn-sm mono" title="단축키: [ 또는 ↓">- ([ / ↓)</button>
+                    <span id="octaveDisplay" class="oct-badge mono">0</span>
+                    <button id="octUpBtn" class="btn btn-sm mono" title="단축키: ] 또는 ↑">+ (] / ↑)</button>
+
+                    <button id="sustainBtn" class="btn btn-sm" style="margin-left: 6px;">
+                        <span class="mono" style="opacity: 0.75;">SPACE</span>
+                        <span>Sustain: <strong id="sustainState">OFF</strong></span>
+                    </button>
+
+                    <button id="splitModeBtn" class="btn btn-sm" style="margin-left: 4px;" title="왼손으로 코드 선택, 오른손 방향키/넘패드로 주법 연주">
+                        🙌 양손 분리: <strong id="splitModeState">OFF</strong>
+                    </button>
+                </div>
+
+                <div class="inline-group">
+                    <button id="autoAssignOpenBtn" class="btn btn-sm btn-active-cyan">⚡ 코드 자동 할당</button>
+                    <button id="presetManagerOpenBtn" class="btn btn-sm btn-active-green">💾 조합 저장/불러오기</button>
+                    <button id="editModeBtn" class="btn btn-sm">✎ 코드 편집 모드: OFF</button>
+                    <button id="resetAllBtn" class="btn btn-sm">전체 초기화</button>
+                    <button id="panicBtn" class="btn btn-sm btn-danger">All Notes Off</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 2. 텍스트 악보 프롬프터 패널 -->
+        <section class="panel sheet-panel">
+            <div class="sheet-header">
+                <div class="section-title">
+                    <span class="dot-cyan"></span>
+                    <span>텍스트 악보 프롬프터 (Q~Y, A~K, Z~N)</span>
+                </div>
+                <div class="inline-group">
+                    <button class="btn btn-sm preset-btn" data-preset="A - H - F - G | A - Z - F - B">Pop</button>
+                    <button class="btn btn-sm preset-btn" data-preset="Q - Z - H - R | F - T - W - Q">Ballad (G7sus4/C2)</button>
+                    <button class="btn btn-sm preset-btn" data-preset="A - R - H - D | F - Z - S - G">Canon</button>
+                    <button class="btn btn-sm preset-btn" data-preset="F - T - D - X | S - W - E - Y">City Pop</button>
+                    <button id="followToggleBtn" class="btn btn-sm btn-active-green">따라치기: ON</button>
+                    <button id="sheetResetBtn" class="btn btn-sm">처음부터</button>
+                </div>
+            </div>
+
+            <div class="sheet-input-row">
+                <input
+                    id="sheetInput"
+                    type="text"
+                    class="input-ctrl mono sheet-input"
+                    value="A - H - F - G | A - Z - F - B"
+                    placeholder="예: A - Z - F - B | H - X - S - G (공백, -, | 로 구분)"
+                >
+            </div>
+
+            <div id="sheetCardsContainer" class="sheet-cards"></div>
+        </section>
+
+        <!-- 2.5 양손 분리 모드: 오른손 주법 컨트롤러 (ON일 때만 표시) -->
+        <section id="rhPanel" class="panel rh-panel no-select">
+            <div class="rh-header">
+                <div class="section-title">
+                    <span class="dot-cyan" style="background-color: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber);"></span>
+                    <span>오른손 주법 컨트롤러 (방향키 / Numpad)</span>
+                </div>
+                <div class="inline-group">
+                    <span style="font-size: 11px; color: var(--text-muted);">선택된 코드:</span>
+                    <span id="rhSelectedChord" class="rh-selected-badge mono">A · Cmaj7</span>
+                </div>
+            </div>
+            <div class="rh-grid">
+                <button class="rh-btn" data-action="bass" id="rhBtn-bass">
+                    <span class="rh-btn-key mono">↓ / Num 2</span>
+                    <span class="rh-btn-title">베이스 (Bass)</span>
+                    <span class="rh-btn-desc">낮은 근음 묵직하게</span>
+                </button>
+                <button class="rh-btn" data-action="arpUp" id="rhBtn-arpUp">
+                    <span class="rh-btn-key mono">← / Num 4</span>
+                    <span class="rh-btn-title">아르페지오 ↗</span>
+                    <span class="rh-btn-desc">낮은음→높은음 뜯기</span>
+                </button>
+                <button class="rh-btn" data-action="upper" id="rhBtn-upper">
+                    <span class="rh-btn-key mono">→ / Num 6</span>
+                    <span class="rh-btn-title">상성 화음 (Comp)</span>
+                    <span class="rh-btn-desc">오른손 화음만 톡!</span>
+                </button>
+                <button class="rh-btn" data-action="full" id="rhBtn-full">
+                    <span class="rh-btn-key mono">↑ / Num 8</span>
+                    <span class="rh-btn-title">풀 코드 (Roll)</span>
+                    <span class="rh-btn-desc">양손 풍성한 롤링</span>
+                </button>
+                <button class="rh-btn" data-action="high" id="rhBtn-high">
+                    <span class="rh-btn-key mono">Enter / Num 0</span>
+                    <span class="rh-btn-title">하이 코드 (+1 Oct)</span>
+                    <span class="rh-btn-desc">하이라이트 높은 화음</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. 20-Pad 코드 덱 (3줄) -->
+        <main class="pad-deck no-select">
+            <!-- Row 1: Q ~ Y (6 pads) -->
+            <section>
+                <div class="pad-row-header">
+                    <div class="section-title">
+                        <span class="dot-indigo"></span>
+                        <span>Row 1 — Tension &amp; Slash Chords (Q ~ Y)</span>
+                    </div>
+                    <span class="pad-row-hint">우측 상단 ✎ 버튼으로 커스텀 코드 편집</span>
+                </div>
+                <div id="topRowGrid" class="grid-6"></div>
+            </section>
+
+            <!-- Row 2: A ~ K (8 pads) -->
+            <section>
+                <div class="pad-row-header">
+                    <div class="section-title">
+                        <span class="dot-cyan"></span>
+                        <span>Row 2 — Diatonic 7th Chords (A ~ K)</span>
+                    </div>
+                    <span class="pad-row-hint">키보드 또는 마우스/터치로 연주</span>
+                </div>
+                <div id="midRowGrid" class="grid-8"></div>
+            </section>
+
+            <!-- Row 3: Z ~ N (6 pads) -->
+            <section>
+                <div class="pad-row-header">
+                    <div class="section-title">
+                        <span class="dot-violet"></span>
+                        <span>Row 3 — Extra / Secondary Dominant &amp; Ballad Chords (Z ~ N)</span>
+                    </div>
+                    <span class="pad-row-hint">옥타브 이동은 [ / ] 또는 ↑ / ↓ 키 사용</span>
+                </div>
+                <div id="botRowGrid" class="grid-6"></div>
+            </section>
+        </main>
+
+        <!-- 4. 하단 4옥타브 미니 피아노 비주얼라이저 (C2 ~ C6) -->
+        <footer class="panel piano-panel no-select">
+            <div class="now-playing-bar">
+                <div class="now-playing-left">
+                    <span class="ctrl-label">Now Playing</span>
+                    <span id="activeChordName" class="now-chord-badge mono">—</span>
+                    <span id="activeNotesText" class="now-notes-text mono">키를 눌러 코드를 연주하세요</span>
+                </div>
+                <div class="inline-group">
+                    <span id="toastMessage" class="toast-msg">저장되었습니다</span>
+                    <div class="legend-group">
+                        <span class="legend-item">
+                            <span class="legend-swatch" style="background: var(--accent-amber);"></span>
+                            <span>Bass</span>
+                        </span>
+                        <span class="legend-item">
+                            <span class="legend-swatch" style="background: var(--accent-cyan);"></span>
+                            <span>Chord</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="piano-wrapper">
+                <div id="pianoWhiteLayer" class="piano-white-layer"></div>
+                <div id="pianoBlackLayer" class="piano-black-layer"></div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 5. 커스텀 코드 편집 모달 (기본 display: none) -->
+    <div id="chordEditorModal" class="modal-backdrop">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <span id="modalKeyBadge" class="pad-key-badge mono" style="border-color: var(--accent-cyan); color: var(--accent-cyan);">A</span>
+                    <strong style="font-size: 14px;">키 코드 커스텀 편집</strong>
+                </div>
+                <button id="closeModalBtn" class="btn btn-sm" style="padding: 4px 8px;">✕</button>
+            </div>
+
+            <div class="modal-tabs">
+                <button id="tabSymbolBtn" class="modal-tab active">코드명 입력</button>
+                <button id="tabBuilderBtn" class="modal-tab">코드 빌더</button>
+                <button id="tabDirectBtn" class="modal-tab">직접 음표 입력</button>
+            </div>
+
+            <div class="modal-body">
+                <!-- Tab 1: 코드명 입력 (규칙 기반 스마트 파서) -->
+                <div id="panelSymbol" class="tab-panel active">
+                    <div class="field-group">
+                        <label class="field-label" for="symbolInput">코드 기호 (예: G7sus4, C2, Csus2, G13sus4, Cmaj7sus4, Cmaj13, Cmaj7/G, A7#9b13)</label>
+                        <input id="symbolInput" type="text" class="input-ctrl mono" placeholder="G7sus4">
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label" for="symbolOctaveSelect">기준 옥타브</label>
+                        <select id="symbolOctaveSelect" class="select-ctrl mono">
+                            <option value="2">2 (낮음)</option>
+                            <option value="3" selected>3 (기본)</option>
+                            <option value="4">4 (높음)</option>
+                            <option value="5">5 (매우 높음)</option>
+                        </select>
+                    </div>
+                    <div id="symbolError" class="error-text">인식할 수 없는 코드 형식입니다. 예: G7sus4, C2, Cmaj7/G, A7#9b13</div>
+                </div>
+
+                <!-- Tab 2: 코드 빌더 (32종 + Slash Bass) -->
+                <div id="panelBuilder" class="tab-panel">
+                    <div class="form-grid-2">
+                        <div class="field-group">
+                            <label class="field-label" for="builderRootSelect">근음 (Root)</label>
+                            <select id="builderRootSelect" class="select-ctrl mono">
+                                <option value="C">C</option><option value="C#">C# / Db</option><option value="D">D</option>
+                                <option value="Eb">Eb / D#</option><option value="E">E</option><option value="F">F</option>
+                                <option value="F#">F# / Gb</option><option value="G">G</option><option value="Ab">Ab / G#</option>
+                                <option value="A">A</option><option value="Bb">Bb / A#</option><option value="B">B</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label class="field-label" for="builderOctaveSelect">옥타브</label>
+                            <select id="builderOctaveSelect" class="select-ctrl mono">
+                                <option value="2">2 (낮음)</option>
+                                <option value="3" selected>3 (기본)</option>
+                                <option value="4">4 (높음)</option>
+                                <option value="5">5 (매우 높음)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-grid-2">
+                        <div class="field-group">
+                            <label class="field-label" for="builderQualitySelect">코드 타입 (확장)</label>
+                            <select id="builderQualitySelect" class="select-ctrl mono"></select>
+                        </div>
+                        <div class="field-group">
+                            <label class="field-label" for="builderBassSelect">슬래시 베이스 (/ Bass)</label>
+                            <select id="builderBassSelect" class="select-ctrl mono">
+                                <option value="">없음 (기본 근음)</option>
+                                <option value="C">/C</option><option value="C#">/C#</option><option value="D">/D</option>
+                                <option value="Eb">/Eb</option><option value="E">/E</option><option value="F">/F</option>
+                                <option value="F#">/F#</option><option value="G">/G</option><option value="Ab">/Ab</option>
+                                <option value="A">/A</option><option value="Bb">/Bb</option><option value="B">/B</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 3: 직접 음표 입력 -->
+                <div id="panelDirect" class="tab-panel">
+                    <div class="field-group">
+                        <label class="field-label" for="directLabelInput">표시할 코드 이름</label>
+                        <input id="directLabelInput" type="text" class="input-ctrl mono" placeholder="예: Cadd9/E">
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label" for="directNotesInput">구성음 (쉼표 구분, 예: E3, G3, C4, D4, G4)</label>
+                        <input id="directNotesInput" type="text" class="input-ctrl mono" placeholder="E3, G3, C4, D4, G4">
+                    </div>
+                    <div id="directError" class="error-text">유효한 음표 형식(예: E3, C4, F#4, Bb3)을 1개 이상 입력해 주세요.</div>
+                </div>
+
+                <!-- 실시간 미리보기 & 미리 듣기 -->
+                <div class="preview-box">
+                    <div>
+                        <div class="ctrl-label" style="margin-bottom: 2px;">Preview</div>
+                        <div id="modalPreviewName" class="preview-chord mono">Cmaj7</div>
+                        <div id="modalPreviewNotes" class="preview-notes mono">C3 · E3 · G3 · B3</div>
+                    </div>
+                    <button id="previewSoundBtn" class="btn btn-active-cyan">▶ 미리 듣기</button>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button id="resetSingleKeyBtn" class="btn btn-sm">기본값 복원</button>
+                <div class="inline-group">
+                    <button id="cancelModalBtn" class="btn btn-sm">취소</button>
+                    <button id="saveModalBtn" class="btn btn-sm btn-primary">저장</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. 코드 일괄 입력 & 자동 할당 모달 -->
+    <div id="autoAssignModal" class="modal-backdrop">
+        <div class="modal-box modal-box-lg">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <span class="pad-key-badge mono" style="border-color: var(--accent-cyan); color: var(--accent-cyan);">⚡</span>
+                    <strong style="font-size: 14px;">필요한 코드 일괄 입력 &amp; 자동 할당</strong>
+                </div>
+                <button id="closeAutoAssignBtn" class="btn btn-sm" style="padding: 4px 8px;">✕</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="field-group">
+                    <label class="field-label" for="autoAssignInput">
+                        코드 목록 또는 곡 진행 입력 (공백, 쉼표, 하이픈 `-`, 마디선 `|` 구분 / 중복 코드는 자동 묶음)
+                    </label>
+                    <textarea
+                        id="autoAssignInput"
+                        class="textarea-ctrl mono"
+                        placeholder="예: C2 - G/B - Am7 - G7sus4 | Fmaj7 - C/E - Dm7 - G7"
+                    ></textarea>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="field-group">
+                        <label class="field-label" for="autoAssignOrderSelect">버튼 자동 배치 순서</label>
+                        <select id="autoAssignOrderSelect" class="select-ctrl">
+                            <option value="mid-first" selected>중간줄(A~K) → 윗줄(Q~Y) → 아랫줄(Z~N)</option>
+                            <option value="top-first">윗줄(Q~Y) → 중간줄(A~K) → 아랫줄(Z~N)</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label" for="autoAssignOctaveSelect">기본 옥타브</label>
+                        <select id="autoAssignOctaveSelect" class="select-ctrl mono">
+                            <option value="2">2 (낮음)</option>
+                            <option value="3" selected>3 (기본)</option>
+                            <option value="4">4 (높음)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="checkbox-row">
+                    <label class="checkbox-label">
+                        <input id="autoAssignSheetCheck" type="checkbox" checked>
+                        <span>입력한 순서대로 텍스트 악보 프롬프터에도 자동 반영</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input id="autoAssignResetCheck" type="checkbox" checked>
+                        <span>기존 커스텀 패드 초기화 후 할당</span>
+                    </label>
+                </div>
+
+                <div class="assign-preview-box">
+                    <div class="ctrl-label">
+                        <span>자동 할당 미리보기</span>
+                        <span id="autoAssignCount" class="mono" style="color: var(--accent-cyan);">0 / 20 pads</span>
+                    </div>
+                    <div id="autoAssignPreviewGrid" class="assign-chip-grid">
+                        <span style="font-size: 11.5px; color: var(--text-dim);">코드를 입력하면 각 키에 배치될 결과가 표시됩니다.</span>
+                    </div>
+                    <div id="autoAssignWarning" class="error-text"></div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button id="autoAssignSampleBtn" class="btn btn-sm">예시 채우기</button>
+                <div class="inline-group">
+                    <button id="cancelAutoAssignBtn" class="btn btn-sm">취소</button>
+                    <button id="applyAutoAssignBtn" class="btn btn-sm btn-primary">자동 할당 적용</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. 키 조합 저장 & 불러오기 모달 -->
+    <div id="presetManagerModal" class="modal-backdrop">
+        <div class="modal-box modal-box-lg">
+            <div class="modal-header">
+                <div class="modal-title-group">
+                    <span class="pad-key-badge mono" style="border-color: var(--accent-green); color: var(--accent-green);">💾</span>
+                    <strong style="font-size: 14px;">완성된 키 조합 저장 / 불러오기</strong>
+                </div>
+                <button id="closePresetModalBtn" class="btn btn-sm" style="padding: 4px 8px;">✕</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="field-group">
+                    <label class="field-label" for="presetNameInput">
+                        현재 20개 패드 + 악보 + 키/악기 설정을 이름으로 저장
+                    </label>
+                    <div class="preset-save-row">
+                        <input id="presetNameInput" type="text" class="input-ctrl" placeholder="예: 발라드 C키 세트, 내 애창곡 반주">
+                        <button id="savePresetBtn" class="btn btn-primary">현재 조합 저장</button>
+                    </div>
+                    <div id="presetError" class="error-text">저장할 조합 이름을 입력해 주세요.</div>
+                </div>
+
+                <div class="field-group">
+                    <div class="ctrl-label">
+                        <span>저장된 키 조합 목록</span>
+                        <span id="presetCountText" class="mono" style="color: var(--accent-green);">0개</span>
+                    </div>
+                    <div id="presetListContainer" class="preset-list"></div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <span style="font-size: 11px; color: var(--text-dim);">브라우저(localStorage)에 안전하게 저장됩니다.</span>
+                <button id="donePresetModalBtn" class="btn btn-sm">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. 음악 이론 데이터 (32종 코드 인터벌, 20개 패드 기본 매핑)
+         * ============================================================================
+         */
+        // 확장 코드 인터벌 (반음 단위)
+        const CHORD_TYPES = [
+            { id: 'maj',      label: 'maj (Major)',  intervals: [0, 4, 7] },
+            { id: 'min',      label: 'min (Minor)',  intervals: [0, 3, 7] },
+            { id: '2',        label: '2 (add2)',     intervals: [0, 2, 4, 7] },
+            { id: '5',        label: '5 (Power)',    intervals: [0, 7, 12] },
+            { id: 'sus2',     label: 'sus2',         intervals: [0, 2, 7] },
+            { id: 'sus4',     label: 'sus4',         intervals: [0, 5, 7] },
+            { id: '7sus4',    label: '7sus4',        intervals: [0, 5, 7, 10] },
+            { id: '9sus4',    label: '9sus4',        intervals: [0, 5, 7, 10, 14] },
+            { id: '13sus4',   label: '13sus4',       intervals: [0, 5, 7, 10, 14, 21] },
+            { id: 'maj7sus4', label: 'maj7sus4',     intervals: [0, 5, 7, 11] },
+            { id: '6',        label: '6',            intervals: [0, 4, 7, 9] },
+            { id: 'm6',       label: 'm6',           intervals: [0, 3, 7, 9] },
+            { id: '6/9',      label: '6/9',          intervals: [0, 4, 7, 9, 14] },
+            { id: '7',        label: '7',            intervals: [0, 4, 7, 10] },
+            { id: 'maj7',     label: 'maj7',         intervals: [0, 4, 7, 11] },
+            { id: 'm7',       label: 'm7',           intervals: [0, 3, 7, 10] },
+            { id: 'mMaj7',    label: 'mMaj7',        intervals: [0, 3, 7, 11] },
+            { id: 'dim',      label: 'dim',          intervals: [0, 3, 6] },
+            { id: 'dim7',     label: 'dim7',         intervals: [0, 3, 6, 9] },
+            { id: 'm7b5',     label: 'm7b5',         intervals: [0, 3, 6, 10] },
+            { id: 'aug',      label: 'aug',          intervals: [0, 4, 8] },
+            { id: 'aug7',     label: 'aug7',         intervals: [0, 4, 8, 10] },
+            { id: 'add9',     label: 'add9',         intervals: [0, 4, 7, 14] },
+            { id: 'madd9',    label: 'madd9',        intervals: [0, 3, 7, 14] },
+            { id: '9',        label: '9',            intervals: [0, 4, 7, 10, 14] },
+            { id: 'maj9',     label: 'maj9',         intervals: [0, 4, 7, 11, 14] },
+            { id: 'm9',       label: 'm9',           intervals: [0, 3, 7, 10, 14] },
+            { id: '7b9',      label: '7b9',          intervals: [0, 4, 7, 10, 13] },
+            { id: '7#9',      label: '7#9',          intervals: [0, 4, 7, 10, 15] },
+            { id: '11',       label: '11',           intervals: [0, 4, 7, 10, 14, 17] },
+            { id: 'm11',      label: 'm11',          intervals: [0, 3, 7, 10, 14, 17] },
+            { id: 'maj7#11',  label: 'maj7#11',      intervals: [0, 4, 7, 11, 18] },
+            { id: '13',       label: '13',           intervals: [0, 4, 7, 10, 14, 21] },
+            { id: 'maj13',    label: 'maj13',        intervals: [0, 4, 7, 11, 14, 21] },
+            { id: 'm13',      label: 'm13',          intervals: [0, 3, 7, 10, 14, 21] },
+            { id: '13b9',     label: '13b9',         intervals: [0, 4, 7, 10, 13, 21] }
+        ];
+
+        const CHORD_INTERVAL_MAP = {};
+        CHORD_TYPES.forEach(t => { CHORD_INTERVAL_MAP[t.id] = t.intervals; });
+
+        // Row 1 (Q ~ Y): Tension & Slash Chords (C Key: C2, G7sus4, Cmaj13, Cmaj7/G, Dm9/F, Fm7)
+        const TOP_ROW_DEF = [
+            { key: 'Q', row: 'top', degree: 0,  quality: '2',     bassDegree: null, octOffset: 0 },
+            { key: 'W', row: 'top', degree: 7,  quality: '7sus4', bassDegree: null, octOffset: 0 },
+            { key: 'E', row: 'top', degree: 0,  quality: 'maj13', bassDegree: null, octOffset: 0 },
+            { key: 'R', row: 'top', degree: 0,  quality: 'maj7',  bassDegree: 7,    octOffset: 0 },
+            { key: 'T', row: 'top', degree: 2,  quality: 'm9',    bassDegree: 5,    octOffset: 0 },
+            { key: 'Y', row: 'top', degree: 5,  quality: 'm7',    bassDegree: null, octOffset: 0 }
+        ];
+
+        // Row 2 (A ~ K): Diatonic 7th Chords
+        const MID_ROW_DEF = [
+            { key: 'A', row: 'mid', degree: 0,  quality: 'maj7', bassDegree: null, octOffset: 0 },
+            { key: 'S', row: 'mid', degree: 2,  quality: 'm7',   bassDegree: null, octOffset: 0 },
+            { key: 'D', row: 'mid', degree: 4,  quality: 'm7',   bassDegree: null, octOffset: 0 },
+            { key: 'F', row: 'mid', degree: 5,  quality: 'maj7', bassDegree: null, octOffset: 0 },
+            { key: 'G', row: 'mid', degree: 7,  quality: '7',    bassDegree: null, octOffset: 0 },
+            { key: 'H', row: 'mid', degree: 9,  quality: 'm7',   bassDegree: null, octOffset: 0 },
+            { key: 'J', row: 'mid', degree: 11, quality: 'm7b5', bassDegree: null, octOffset: 0 },
+            { key: 'K', row: 'mid', degree: 0,  quality: 'maj7', bassDegree: null, octOffset: 1, suffix: ' (Hi)' }
+        ];
+
+        // Row 3 (Z ~ N): Extra / Secondary Dominant & Ballad Chords
+        const BOT_ROW_DEF = [
+            { key: 'Z', row: 'bot', degree: 0,  quality: 'add9',  bassDegree: 4,    octOffset: 0 },
+            { key: 'X', row: 'bot', degree: 9,  quality: '7b9',   bassDegree: null, octOffset: 0 },
+            { key: 'C', row: 'bot', degree: 2,  quality: '9',     bassDegree: null, octOffset: 0 },
+            { key: 'V', row: 'bot', degree: 4,  quality: '7b9',   bassDegree: null, octOffset: 0 },
+            { key: 'B', row: 'bot', degree: 7,  quality: '9sus4', bassDegree: null, octOffset: 0 },
+            { key: 'N', row: 'bot', degree: 8,  quality: 'maj7',  bassDegree: null, octOffset: 0 }
+        ];
+
+        const ALL_PADS = [...TOP_ROW_DEF, ...MID_ROW_DEF, ...BOT_ROW_DEF];
+        const PAD_BY_KEY = {};
+        ALL_PADS.forEach(p => { PAD_BY_KEY[p.key] = p; });
+
+        const SHARP_NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const DISPLAY_NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+        const NOTE_TO_INDEX = {
+            'C': 0, 'C#': 1, 'DB': 1, 'D': 2, 'D#': 3, 'EB': 3, 'E': 4,
+            'F': 5, 'F#': 6, 'GB': 6, 'G': 7, 'G#': 8, 'AB': 8, 'A': 9,
+            'A#': 10, 'BB': 10, 'B': 11
+        };
+
+        /**
+         * ============================================================================
+         * 2. 앱 상태 및 오디오 노드 변수
+         * ============================================================================
+         */
+        const STORAGE_KEY = 'keychord_studio_custom_v4';
+        const PRESETS_STORAGE_KEY = 'keychord_studio_presets_v1';
+        let customChords = loadCustomChords();
+        let savedPresets = loadSavedPresets();
+        let audioReady = false;
+        let isSamplerLoaded = false;
+        let isSamplerFailed = false;
+        let limiter = null;
+        let masterVol = null;
+        let reverb = null;
+        let pianoFallback = null;
+        const instruments = {};
+
+        let currentInstrument = 'piano';
+        let currentKey = 'C';
+        let octaveShift = 0;
+        let isSustainOn = false;
+        let isEditMode = false;
+        let isFollowMode = true;
+        let isSplitMode = false;
+        let selectedChordKey = 'A';
+
+        const pressedKeysNotes = new Map();
+        const sustainedNotes = new Set();
+        const activeNoteCounts = new Map();
+
+        let sheetTokens = [];
+        let sheetStepIndices = [];
+        let currentStepPos = 0;
+
+        let editingKey = null;
+        let activeTab = 'symbol';
+
+        /**
+         * ============================================================================
+         * 3. DOM 요소 참조
+         * ============================================================================
+         */
+        const audioStartBtn = document.getElementById('audioStartBtn');
+        const audioBtnText = document.getElementById('audioBtnText');
+        const instrumentSelect = document.getElementById('instrumentSelect');
+        const sampleStatus = document.getElementById('sampleStatus');
+        const keySelect = document.getElementById('keySelect');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const volVal = document.getElementById('volVal');
+        const reverbSlider = document.getElementById('reverbSlider');
+        const reverbVal = document.getElementById('reverbVal');
+        const octDownBtn = document.getElementById('octDownBtn');
+        const octUpBtn = document.getElementById('octUpBtn');
+        const octaveDisplay = document.getElementById('octaveDisplay');
+        const sustainBtn = document.getElementById('sustainBtn');
+        const sustainState = document.getElementById('sustainState');
+        const splitModeBtn = document.getElementById('splitModeBtn');
+        const splitModeState = document.getElementById('splitModeState');
+        const rhPanel = document.getElementById('rhPanel');
+        const rhSelectedChord = document.getElementById('rhSelectedChord');
+        const editModeBtn = document.getElementById('editModeBtn');
+        const resetAllBtn = document.getElementById('resetAllBtn');
+        const panicBtn = document.getElementById('panicBtn');
+
+        const sheetInput = document.getElementById('sheetInput');
+        const sheetCardsContainer = document.getElementById('sheetCardsContainer');
+        const followToggleBtn = document.getElementById('followToggleBtn');
+        const sheetResetBtn = document.getElementById('sheetResetBtn');
+
+        const topRowGrid = document.getElementById('topRowGrid');
+        const midRowGrid = document.getElementById('midRowGrid');
+        const botRowGrid = document.getElementById('botRowGrid');
+
+        const activeChordName = document.getElementById('activeChordName');
+        const activeNotesText = document.getElementById('activeNotesText');
+        const toastMessage = document.getElementById('toastMessage');
+        const pianoWhiteLayer = document.getElementById('pianoWhiteLayer');
+        const pianoBlackLayer = document.getElementById('pianoBlackLayer');
+
+        const chordEditorModal = document.getElementById('chordEditorModal');
+        const modalKeyBadge = document.getElementById('modalKeyBadge');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const cancelModalBtn = document.getElementById('cancelModalBtn');
+        const saveModalBtn = document.getElementById('saveModalBtn');
+        const resetSingleKeyBtn = document.getElementById('resetSingleKeyBtn');
+
+        const tabSymbolBtn = document.getElementById('tabSymbolBtn');
+        const tabBuilderBtn = document.getElementById('tabBuilderBtn');
+        const tabDirectBtn = document.getElementById('tabDirectBtn');
+        const panelSymbol = document.getElementById('panelSymbol');
+        const panelBuilder = document.getElementById('panelBuilder');
+        const panelDirect = document.getElementById('panelDirect');
+
+        const symbolInput = document.getElementById('symbolInput');
+        const symbolOctaveSelect = document.getElementById('symbolOctaveSelect');
+        const symbolError = document.getElementById('symbolError');
+        const builderRootSelect = document.getElementById('builderRootSelect');
+        const builderOctaveSelect = document.getElementById('builderOctaveSelect');
+        const builderQualitySelect = document.getElementById('builderQualitySelect');
+        const builderBassSelect = document.getElementById('builderBassSelect');
+        const directLabelInput = document.getElementById('directLabelInput');
+        const directNotesInput = document.getElementById('directNotesInput');
+        const directError = document.getElementById('directError');
+
+        const modalPreviewName = document.getElementById('modalPreviewName');
+        const modalPreviewNotes = document.getElementById('modalPreviewNotes');
+        const previewSoundBtn = document.getElementById('previewSoundBtn');
+
+        // 자동 할당 & 조합 저장 모달 DOM 참조
+        const autoAssignOpenBtn = document.getElementById('autoAssignOpenBtn');
+        const autoAssignModal = document.getElementById('autoAssignModal');
+        const closeAutoAssignBtn = document.getElementById('closeAutoAssignBtn');
+        const cancelAutoAssignBtn = document.getElementById('cancelAutoAssignBtn');
+        const autoAssignInput = document.getElementById('autoAssignInput');
+        const autoAssignOrderSelect = document.getElementById('autoAssignOrderSelect');
+        const autoAssignOctaveSelect = document.getElementById('autoAssignOctaveSelect');
+        const autoAssignSheetCheck = document.getElementById('autoAssignSheetCheck');
+        const autoAssignResetCheck = document.getElementById('autoAssignResetCheck');
+        const autoAssignCount = document.getElementById('autoAssignCount');
+        const autoAssignPreviewGrid = document.getElementById('autoAssignPreviewGrid');
+        const autoAssignWarning = document.getElementById('autoAssignWarning');
+        const autoAssignSampleBtn = document.getElementById('autoAssignSampleBtn');
+        const applyAutoAssignBtn = document.getElementById('applyAutoAssignBtn');
+
+        const presetManagerOpenBtn = document.getElementById('presetManagerOpenBtn');
+        const presetManagerModal = document.getElementById('presetManagerModal');
+        const closePresetModalBtn = document.getElementById('closePresetModalBtn');
+        const donePresetModalBtn = document.getElementById('donePresetModalBtn');
+        const presetNameInput = document.getElementById('presetNameInput');
+        const savePresetBtn = document.getElementById('savePresetBtn');
+        const presetError = document.getElementById('presetError');
+        const presetCountText = document.getElementById('presetCountText');
+        const presetListContainer = document.getElementById('presetListContainer');
+
+        // 코드 빌더 드롭다운 옵션 초기화
+        builderQualitySelect.innerHTML = CHORD_TYPES
+            .map(t => `<option value="${t.id}">${t.label}</option>`)
+            .join('');
+
+        /**
+         * ============================================================================
+         * 4. 로컬 스토리지 및 토스트 유틸
+         * ============================================================================
+         */
+        function loadCustomChords() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveCustomChords() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(customChords));
+            } catch (e) {}
+        }
+
+        function loadSavedPresets() {
+            try {
+                const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function savePresetsToStorage() {
+            try {
+                localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(savedPresets));
+            } catch (e) {}
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            if (!toastMessage) return;
+            toastMessage.textContent = msg;
+            toastMessage.style.opacity = '1';
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastMessage.style.opacity = '0';
+            }, 2200);
+        }
+
+        /**
+         * ============================================================================
+         * 5. Tone.js 오디오 엔진 (Salamander Sampler + PolySynth Fallback)
+         * ============================================================================
+         */
+        async function initAudio() {
+            if (audioReady) return;
+            await Tone.start();
+
+            limiter = new Tone.Limiter(-1).toDestination();
+            masterVol = new Tone.Volume(Number(volumeSlider.value)).connect(limiter);
+            reverb = new Tone.Reverb({
+                decay: 2.5,
+                preDelay: 0.02,
+                wet: Number(reverbSlider.value) / 100
+            }).connect(masterVol);
+
+            // 즉시 작동하는 따뜻한 그랜드 피아노 폴백 신스
+            pianoFallback = new Tone.PolySynth(Tone.Synth, {
+                maxPolyphony: 32,
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.008, decay: 0.65, sustain: 0.25, release: 1.4 }
+            }).connect(reverb);
+
+            // 1) Grand Piano (Salamander Sampler)
+            setSampleStatus('샘플 로딩 중...', '#fbbf24');
+            try {
+                instruments.piano = new Tone.Sampler({
+                    urls: {
+                        C2: 'C2.mp3', 'D#2': 'Ds2.mp3', 'F#2': 'Fs2.mp3', A2: 'A2.mp3',
+                        C3: 'C3.mp3', 'D#3': 'Ds3.mp3', 'F#3': 'Fs3.mp3', A3: 'A3.mp3',
+                        C4: 'C4.mp3', 'D#4': 'Ds4.mp3', 'F#4': 'Fs4.mp3', A4: 'A4.mp3',
+                        C5: 'C5.mp3', 'D#5': 'Ds5.mp3', 'F#5': 'Fs5.mp3', A5: 'A5.mp3'
+                    },
+                    baseUrl: 'https://tonejs.github.io/audio/salamander/',
+                    release: 1.5,
+                    onload: () => {
+                        isSamplerLoaded = true;
+                        setSampleStatus('샘플 준비됨', '#4ade80');
+                    },
+                    onerror: () => {
+                        isSamplerFailed = true;
+                        setSampleStatus('폴백 신스', '#38bdf8');
+                    }
+                }).connect(reverb);
+            } catch (e) {
+                isSamplerFailed = true;
+                setSampleStatus('폴백 신스', '#38bdf8');
+            }
+
+            // 2) Electric Piano (Warm FM/triangle with subtle chorus)
+            const epChorus = new Tone.Chorus(2.5, 2.2, 0.25).connect(reverb).start();
+            instruments.ep = new Tone.PolySynth(Tone.FMSynth, {
+                maxPolyphony: 24,
+                harmonicity: 3.01,
+                modulationIndex: 4.0,
+                oscillator: { type: 'sine' },
+                envelope: { attack: 0.006, decay: 0.5, sustain: 0.35, release: 1.1 },
+                modulation: { type: 'triangle' },
+                modulationEnvelope: { attack: 0.005, decay: 0.28, sustain: 0.1, release: 0.5 }
+            }).connect(epChorus);
+
+            // 3) String Pad
+            const padFilter = new Tone.Filter(1500, 'lowpass').connect(reverb);
+            instruments.strings = new Tone.PolySynth(Tone.Synth, {
+                maxPolyphony: 24,
+                oscillator: { type: 'sawtooth' },
+                envelope: { attack: 0.4, decay: 0.5, sustain: 0.85, release: 1.9 }
+            }).connect(padFilter);
+            instruments.strings.volume.value = -8;
+
+            // 4) Acoustic Pluck
+            const pluckFilter = new Tone.Filter(2400, 'lowpass').connect(reverb);
+            instruments.guitar = new Tone.PolySynth(Tone.Synth, {
+                maxPolyphony: 24,
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.004, decay: 0.38, sustain: 0.08, release: 0.65 }
+            }).connect(pluckFilter);
+            instruments.guitar.volume.value = -1;
+
+            // 5) Synth Lead
+            const leadFilter = new Tone.Filter(2800, 'lowpass').connect(reverb);
+            instruments.lead = new Tone.PolySynth(Tone.Synth, {
+                maxPolyphony: 24,
+                oscillator: { type: 'fatsawtooth', count: 3, spread: 22 },
+                envelope: { attack: 0.02, decay: 0.25, sustain: 0.65, release: 0.7 }
+            }).connect(leadFilter);
+            instruments.lead.volume.value = -9;
+
+            audioReady = true;
+            audioStartBtn.classList.add('ready');
+            audioBtnText.textContent = 'Audio Ready';
+        }
+
+        function setSampleStatus(text, color) {
+            sampleStatus.textContent = text;
+            sampleStatus.style.color = color;
+        }
+
+        function getActiveSynth() {
+            if (currentInstrument === 'piano') {
+                if (isSamplerLoaded && !isSamplerFailed && instruments.piano) return instruments.piano;
+                return pianoFallback;
+            }
+            return instruments[currentInstrument] || pianoFallback;
+        }
+
+        /**
+         * ============================================================================
+         * 6. 코드 생성, 슬래시 베이스, 스마트 코드 파서
+         * ============================================================================
+         */
+        function midiToNote(midi) {
+            const pitch = SHARP_NOTES[((midi % 12) + 12) % 12];
+            const oct = Math.floor(midi / 12) - 1;
+            return `${pitch}${oct}`;
+        }
+
+        function noteToMidi(noteStr) {
+            const m = noteStr.match(/^([A-Ga-g])([#bB]?)(-?\d)$/);
+            if (!m) return null;
+            const key = (m[1] + (m[2] ? m[2].toUpperCase() : '')).toUpperCase();
+            const idx = NOTE_TO_INDEX[key];
+            if (idx === undefined) return null;
+            const oct = parseInt(m[3], 10);
+            return (oct + 1) * 12 + idx;
+        }
+
+        function shiftNoteOctave(noteStr, delta) {
+            if (delta === 0) return noteStr;
+            const midi = noteToMidi(noteStr);
+            if (midi === null) return noteStr;
+            const shifted = Math.max(24, Math.min(96, midi + delta * 12));
+            return midiToNote(shifted);
+        }
+
+        function buildChordNotesFromIntervals(rootName, octave, intervals, bassName = '') {
+            const rootIdx = NOTE_TO_INDEX[rootName.toUpperCase()];
+            if (rootIdx === undefined) return [];
+            const rootMidi = (octave + 1) * 12 + rootIdx;
+
+            const midis = intervals.map(semi => rootMidi + semi);
+
+            if (bassName && NOTE_TO_INDEX[bassName.toUpperCase()] !== undefined) {
+                const bassIdx = NOTE_TO_INDEX[bassName.toUpperCase()];
+                let bassMidi = octave * 12 + bassIdx;
+                while (bassMidi >= rootMidi) bassMidi -= 12;
+                while (bassMidi < 36) bassMidi += 12; // C2 이상 유지
+                midis.unshift(bassMidi);
+            }
+
+            const uniqueSorted = Array.from(new Set(midis)).sort((a, b) => a - b);
+            return uniqueSorted.map(midiToNote);
+        }
+
+        function buildChordNotes(rootName, octave, quality, bassName = '') {
+            const intervals = CHORD_INTERVAL_MAP[quality] || CHORD_INTERVAL_MAP['maj'];
+            return buildChordNotesFromIntervals(rootName, octave, intervals, bassName);
+        }
+
+        function formatChordName(rootName, quality, bassName = '') {
+            let qText = quality;
+            if (quality === 'maj') qText = '';
+            else if (quality === 'min') qText = 'm';
+            return `${rootName}${qText}${bassName ? '/' + bassName : ''}`;
+        }
+
+        // 규칙 기반(Rule-based) 스마트 코드 기호 파서
+        // 예: G7sus4, C2, Csus2, G13sus4, Cmaj7sus4, Cmaj13, Cmaj7/G, Dm9/F, F#m7b5, A7#9b13
+        function parseChordSymbol(rawStr, octave = 3) {
+            const str = rawStr.trim().replace(/\s*\(Hi\)\s*$/i, '');
+            if (!str) return null;
+
+            const slashParts = str.split('/');
+            if (slashParts.length > 2) return null;
+
+            const mainPart = slashParts[0].trim();
+            const bassPart = slashParts[1] ? slashParts[1].trim() : '';
+
+            const rootMatch = mainPart.match(/^([A-Ga-g])([#b]?)(.*)$/);
+            if (!rootMatch) return null;
+
+            const rootName = rootMatch[1].toUpperCase() + (rootMatch[2] || '');
+            if (NOTE_TO_INDEX[rootName.toUpperCase()] === undefined) return null;
+
+            let bassName = '';
+            if (bassPart) {
+                const bMatch = bassPart.match(/^([A-Ga-g])([#b]?)$/);
+                if (!bMatch) return null;
+                bassName = bMatch[1].toUpperCase() + (bMatch[2] || '');
+                if (NOTE_TO_INDEX[bassName.toUpperCase()] === undefined) return null;
+            }
+
+            let rest = rootMatch[3].trim();
+            const intervals = new Set([0, 4, 7]); // 기본 Major Triad
+
+            // 1) Power chord (5) 단독 처리
+            if (rest === '5') {
+                const notes = buildChordNotesFromIntervals(rootName, octave, [0, 7, 12], bassName);
+                return { label: `${rootName}5${bassName ? '/' + bassName : ''}`, root: rootName, octave, intervals: [0, 7, 12], bass: bassName, notes };
+            }
+
+            // 2) Pop add2 (예: C2) 단독 처리
+            if (rest === '2') {
+                const notes = buildChordNotesFromIntervals(rootName, octave, [0, 2, 4, 7], bassName);
+                return { label: `${rootName}2${bassName ? '/' + bassName : ''}`, root: rootName, octave, intervals: [0, 2, 4, 7], bass: bassName, notes };
+            }
+
+            // 3) 기본 퀄리티(minor / dim / half-dim / aug / major) 파싱
+            let isDim = false;
+            let isMaj7 = false;
+
+            if (/^(m7b5|ø7?|ø)/i.test(rest)) {
+                intervals.delete(4); intervals.add(3);
+                intervals.delete(7); intervals.add(6);
+                intervals.add(10);
+                rest = rest.replace(/^(m7b5|ø7?|ø)/i, '');
+            } else if (/^(dim|°|o)/i.test(rest)) {
+                isDim = true;
+                intervals.delete(4); intervals.add(3);
+                intervals.delete(7); intervals.add(6);
+                rest = rest.replace(/^(dim|°|o)/i, '');
+            } else if (/^(aug|\+)/i.test(rest)) {
+                intervals.delete(7); intervals.add(8);
+                rest = rest.replace(/^(aug|\+)/i, '');
+            } else if (/^(min|m(?!aj)|-)/i.test(rest)) {
+                intervals.delete(4); intervals.add(3);
+                rest = rest.replace(/^(min|m(?!aj)|-)/i, '');
+            }
+
+            // 4) Major 7th / 9th / 13th 지시자 (maj, M, Δ)
+            if (/^(maj|M|Δ)/.test(rest)) {
+                isMaj7 = true;
+                rest = rest.replace(/^(maj|M|Δ)/, '');
+            }
+
+            // 5) 6/9, 6, 7, 9, 11, 13 확장음 파싱
+            if (/^(6\/9|69)/.test(rest)) {
+                intervals.add(9);
+                intervals.add(14);
+                rest = rest.replace(/^(6\/9|69)/, '');
+            } else if (/^6/.test(rest)) {
+                intervals.add(9);
+                rest = rest.replace(/^6/, '');
+            } else if (/^13/.test(rest)) {
+                intervals.add(isMaj7 ? 11 : (isDim ? 9 : 10));
+                intervals.add(14);
+                intervals.add(21);
+                rest = rest.replace(/^13/, '');
+            } else if (/^11/.test(rest)) {
+                intervals.add(isMaj7 ? 11 : (isDim ? 9 : 10));
+                intervals.add(14);
+                intervals.add(17);
+                rest = rest.replace(/^11/, '');
+            } else if (/^9/.test(rest)) {
+                intervals.add(isMaj7 ? 11 : (isDim ? 9 : 10));
+                intervals.add(14);
+                rest = rest.replace(/^9/, '');
+            } else if (/^7/.test(rest)) {
+                intervals.add(isMaj7 ? 11 : (isDim ? 9 : 10));
+                rest = rest.replace(/^7/, '');
+            }
+
+            // 6) 남은 토큰(sus4, sus2, sus, add2/4/9/11, b5/#5/b9/#9/#11/b13, no3/no5 등) 순차 파싱
+            const tokenRegex = /^(sus4|sus2|sus|add11|add9|add4|add2|no3|omit3|no5|omit5|b5|#5|\+5|b9|#9|#11|b13|\(|\))/i;
+            while (rest.length > 0) {
+                const m = rest.match(tokenRegex);
+                if (!m) return null;
+                const tok = m[1].toLowerCase();
+                rest = rest.slice(m[1].length).trim();
+
+                if (tok === '(' || tok === ')') continue;
+                if (tok === 'sus4' || tok === 'sus') {
+                    intervals.delete(3); intervals.delete(4);
+                    intervals.add(5);
+                } else if (tok === 'sus2') {
+                    intervals.delete(3); intervals.delete(4);
+                    intervals.add(2);
+                } else if (tok === 'add2') {
+                    intervals.add(2);
+                } else if (tok === 'add4') {
+                    intervals.add(5);
+                } else if (tok === 'add9') {
+                    intervals.add(14);
+                } else if (tok === 'add11') {
+                    intervals.add(17);
+                } else if (tok === 'no3' || tok === 'omit3') {
+                    intervals.delete(3); intervals.delete(4);
+                } else if (tok === 'no5' || tok === 'omit5') {
+                    intervals.delete(7);
+                } else if (tok === 'b5') {
+                    intervals.delete(7); intervals.add(6);
+                } else if (tok === '#5' || tok === '+5') {
+                    intervals.delete(7); intervals.add(8);
+                } else if (tok === 'b9') {
+                    intervals.delete(14); intervals.add(13);
+                } else if (tok === '#9') {
+                    intervals.delete(14); intervals.add(15);
+                } else if (tok === '#11') {
+                    intervals.delete(17); intervals.add(18);
+                } else if (tok === 'b13') {
+                    intervals.delete(21); intervals.add(20);
+                }
+            }
+
+            const sortedIntervals = Array.from(intervals).sort((a, b) => a - b);
+            const notes = buildChordNotesFromIntervals(rootName, octave, sortedIntervals, bassName);
+            const label = `${rootName}${rootMatch[3].trim()}${bassName ? '/' + bassName : ''}`;
+            return { label, root: rootName, octave, intervals: sortedIntervals, bass: bassName, notes };
+        }
+
+        function parseDirectNotes(str) {
+            const parts = str.split(/[\s,]+/).map(s => s.trim()).filter(Boolean);
+            const out = [];
+            for (const p of parts) {
+                const midi = noteToMidi(p);
+                if (midi === null) return null;
+                out.push(midiToNote(midi));
+            }
+            return out.length > 0 ? out : null;
+        }
+
+        // 특정 패드 키의 최종 코드 정보 반환
+        function getChordData(def) {
+            const custom = customChords[def.key];
+            if (custom) {
+                let baseNotes = [];
+                let chordName = '';
+                if (custom.mode === 'direct') {
+                    baseNotes = custom.notes;
+                    chordName = custom.label || 'Custom';
+                } else if (custom.mode === 'symbol' && Array.isArray(custom.intervals)) {
+                    baseNotes = buildChordNotesFromIntervals(custom.root, custom.octave, custom.intervals, custom.bass || '');
+                    chordName = custom.label || 'Custom';
+                } else {
+                    baseNotes = buildChordNotes(custom.root, custom.octave, custom.quality, custom.bass || '');
+                    chordName = formatChordName(custom.root, custom.quality, custom.bass || '');
+                }
+                return {
+                    chordName,
+                    notes: baseNotes.map(n => shiftNoteOctave(n, octaveShift)),
+                    isCustom: true
+                };
+            }
+
+            const keyIdx = NOTE_TO_INDEX[currentKey.toUpperCase()];
+            const rootIdx = (keyIdx + def.degree) % 12;
+            const rootName = DISPLAY_NOTES[rootIdx];
+            const bassName = def.bassDegree !== null ? DISPLAY_NOTES[(keyIdx + def.bassDegree) % 12] : '';
+            const baseOct = 3 + octaveShift + def.octOffset;
+
+            const notes = buildChordNotes(rootName, baseOct, def.quality, bassName);
+            const chordName = formatChordName(rootName, def.quality, bassName) + (def.suffix || '');
+            return { chordName, notes, isCustom: false };
+        }
+
+        /**
+         * ============================================================================
+         * 7. 발음 및 해제 (키보드/마우스/터치 + 서스테인 + 양손 분리 + 악보 따라치기)
+         * ============================================================================
+         */
+        function getSplitBassNote(notes) {
+            if (!notes || notes.length === 0) return null;
+            const lowestMidi = noteToMidi(notes[0]);
+            if (lowestMidi === null) return notes[0];
+            // 기존 최저음보다 1옥타브 아래(단, C2=36 이상 유지)로 묵직한 베이스 생성
+            const bassMidi = lowestMidi >= 48 ? lowestMidi - 12 : lowestMidi;
+            return midiToNote(Math.max(36, bassMidi));
+        }
+
+        function updateLatchedPadUI() {
+            document.querySelectorAll('.chord-pad').forEach(el => {
+                el.classList.toggle('latched', isSplitMode && el.dataset.key === selectedChordKey);
+            });
+            if (rhSelectedChord && PAD_BY_KEY[selectedChordKey]) {
+                const { chordName } = getChordData(PAD_BY_KEY[selectedChordKey]);
+                rhSelectedChord.textContent = `${selectedChordKey} · ${chordName}`;
+            }
+        }
+
+        function flashRhBtn(action) {
+            const btn = document.getElementById(`rhBtn-${action}`);
+            if (!btn) return;
+            btn.classList.add('active');
+            setTimeout(() => btn.classList.remove('active'), 160);
+        }
+
+        async function triggerRightHandAction(action) {
+            const def = PAD_BY_KEY[selectedChordKey];
+            if (!def) return;
+            if (!audioReady) await initAudio();
+
+            const { chordName, notes } = getChordData(def);
+            const synth = getActiveSynth();
+            const now = Tone.now();
+            const bassNote = getSplitBassNote(notes);
+            const upperNotes = notes.length > 1 ? notes.slice(1) : notes;
+
+            flashRhBtn(action);
+            activeChordName.textContent = `${chordName} (${action})`;
+
+            if (action === 'bass') {
+                if (bassNote) synth.triggerAttackRelease(bassNote, '2n', now, 0.9);
+            } else if (action === 'upper') {
+                // 약간의 스트럼 시간차(0.015s)로 자연스러운 컴핑
+                upperNotes.forEach((n, idx) => {
+                    synth.triggerAttackRelease(n, '4n', now + idx * 0.015, 0.72 + Math.random() * 0.1);
+                });
+            } else if (action === 'arpUp') {
+                const arpList = bassNote && bassNote !== notes[0] ? [bassNote, ...notes] : notes;
+                arpList.forEach((n, idx) => {
+                    synth.triggerAttackRelease(n, '2n', now + idx * 0.095, 0.68 + Math.min(idx * 0.04, 0.2));
+                });
+            } else if (action === 'full') {
+                const fullList = bassNote && bassNote !== notes[0] ? [bassNote, ...notes] : notes;
+                fullList.forEach((n, idx) => {
+                    synth.triggerAttackRelease(n, '2n', now + idx * 0.022, idx === 0 ? 0.92 : 0.76);
+                });
+            } else if (action === 'high') {
+                const hiNotes = upperNotes.map(n => shiftNoteOctave(n, 1));
+                hiNotes.forEach((n, idx) => {
+                    synth.triggerAttackRelease(n, '2n', now + idx * 0.018, 0.75);
+                });
+            }
+        }
+
+        async function triggerChordPress(keyChar) {
+            const def = PAD_BY_KEY[keyChar];
+            if (!def || pressedKeysNotes.has(keyChar)) return;
+
+            if (!audioReady) await initAudio();
+
+            const { chordName, notes } = getChordData(def);
+            const synth = getActiveSynth();
+
+            // 양손 분리 모드: 왼손은 코드 선택 + 묵직한 베이스음만 울림
+            if (isSplitMode) {
+                selectedChordKey = keyChar;
+                updateLatchedPadUI();
+
+                const bassNote = getSplitBassNote(notes);
+                const playNotes = bassNote ? [bassNote] : notes.slice(0, 1);
+                pressedKeysNotes.set(keyChar, playNotes);
+                synth.triggerAttack(playNotes, Tone.now(), 0.92);
+
+                playNotes.forEach(n => {
+                    sustainedNotes.delete(n);
+                    activeNoteCounts.set(n, (activeNoteCounts.get(n) || 0) + 1);
+                });
+
+                const padEl = document.getElementById(`pad-${keyChar}`);
+                if (padEl) padEl.classList.add('active');
+
+                activeChordName.textContent = `${chordName} (LH Bass)`;
+                updatePianoVisualizer();
+                handleSheetFollow(keyChar);
+                return;
+            }
+
+            pressedKeysNotes.set(keyChar, notes);
+            synth.triggerAttack(notes, Tone.now());
+
+            notes.forEach(n => {
+                sustainedNotes.delete(n);
+                activeNoteCounts.set(n, (activeNoteCounts.get(n) || 0) + 1);
+            });
+
+            const padEl = document.getElementById(`pad-${keyChar}`);
+            if (padEl) padEl.classList.add('active');
+
+            activeChordName.textContent = chordName;
+            updatePianoVisualizer();
+            handleSheetFollow(keyChar);
+        }
+
+        function triggerChordRelease(keyChar) {
+            const notes = pressedKeysNotes.get(keyChar);
+            if (!notes) return;
+
+            pressedKeysNotes.delete(keyChar);
+            const padEl = document.getElementById(`pad-${keyChar}`);
+            if (padEl) padEl.classList.remove('active');
+
+            const synth = getActiveSynth();
+            notes.forEach(n => {
+                const next = (activeNoteCounts.get(n) || 1) - 1;
+                if (next <= 0) {
+                    activeNoteCounts.delete(n);
+                    if (isSustainOn) {
+                        sustainedNotes.add(n);
+                    } else if (synth && audioReady) {
+                        synth.triggerRelease(n, Tone.now());
+                    }
+                } else {
+                    activeNoteCounts.set(n, next);
+                }
+            });
+
+            updatePianoVisualizer();
+        }
+
+        function releaseSustained() {
+            if (sustainedNotes.size === 0) return;
+            const list = Array.from(sustainedNotes);
+            sustainedNotes.clear();
+            const synth = getActiveSynth();
+            if (synth && audioReady) synth.triggerRelease(list, Tone.now());
+            updatePianoVisualizer();
+        }
+
+        function panicAllNotesOff() {
+            pressedKeysNotes.clear();
+            sustainedNotes.clear();
+            activeNoteCounts.clear();
+            document.querySelectorAll('.chord-pad.active').forEach(el => el.classList.remove('active'));
+            if (audioReady) {
+                Object.values(instruments).forEach(inst => {
+                    if (inst && typeof inst.releaseAll === 'function') inst.releaseAll();
+                });
+                if (pianoFallback) pianoFallback.releaseAll();
+            }
+            activeChordName.textContent = '—';
+            updatePianoVisualizer();
+        }
+
+        /**
+         * ============================================================================
+         * 8. 텍스트 악보 프롬프터 파싱 & 렌더링
+         * ============================================================================
+         */
+        function parseAndRenderSheet(resetPos = false) {
+            const raw = sheetInput.value.toUpperCase();
+            const parts = raw.replace(/\|/g, ' | ').split(/[\s\-\/,]+/).filter(Boolean);
+
+            sheetTokens = [];
+            sheetStepIndices = [];
+
+            parts.forEach(part => {
+                if (part === '|') {
+                    sheetTokens.push({ type: 'bar' });
+                } else {
+                    for (const ch of part) {
+                        if (PAD_BY_KEY[ch]) {
+                            sheetStepIndices.push(sheetTokens.length);
+                            sheetTokens.push({ type: 'key', key: ch });
+                        }
+                    }
+                }
+            });
+
+            if (resetPos || currentStepPos >= sheetStepIndices.length) {
+                currentStepPos = 0;
+            }
+            renderSheetCards();
+        }
+
+        function renderSheetCards() {
+            if (sheetStepIndices.length === 0) {
+                sheetCardsContainer.innerHTML = `<span style="font-size: 12px; color: var(--text-dim);">유효한 키(Q~Y, A~K, Z~N)를 입력하면 악보 카드가 표시됩니다.</span>`;
+                return;
+            }
+
+            let stepIdx = 0;
+            sheetCardsContainer.innerHTML = sheetTokens.map(tok => {
+                if (tok.type === 'bar') return `<div class="sheet-bar"></div>`;
+                const myStep = stepIdx++;
+                const { chordName } = getChordData(PAD_BY_KEY[tok.key]);
+                const cls = isFollowMode
+                    ? (myStep === currentStepPos ? 'current' : (myStep < currentStepPos ? 'done' : ''))
+                    : '';
+                return `
+                    <div class="sheet-card ${cls}" data-step="${myStep}">
+                        <span class="sheet-card-key mono">[${tok.key}]</span>
+                        <span class="sheet-card-chord mono">${chordName}</span>
+                    </div>
+                `;
+            }).join('');
+
+            sheetCardsContainer.querySelectorAll('.sheet-card').forEach(el => {
+                el.addEventListener('click', () => {
+                    currentStepPos = Number(el.dataset.step);
+                    renderSheetCards();
+                });
+            });
+        }
+
+        function handleSheetFollow(keyChar) {
+            if (!isFollowMode || sheetStepIndices.length === 0) return;
+            const target = sheetTokens[sheetStepIndices[currentStepPos]];
+            if (target && target.key === keyChar) {
+                currentStepPos = (currentStepPos + 1) % sheetStepIndices.length;
+                renderSheetCards();
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 9. 20-Pad 코드 덱 & 4옥타브 미니 피아노(C2~C6, 29 White Keys) 렌더링
+         * ============================================================================
+         */
+        function renderPads() {
+            const makePad = (def) => {
+                const { chordName, notes, isCustom } = getChordData(def);
+                return `
+                    <div id="pad-${def.key}" data-key="${def.key}" class="chord-pad row-${def.row} ${isEditMode ? 'edit-mode' : ''}">
+                        <div class="pad-top">
+                            <div class="inline-group" style="gap: 4px;">
+                                <span class="pad-key-badge mono">${def.key}</span>
+                                ${isCustom ? `<span class="pad-custom-dot">CUSTOM</span>` : ''}
+                            </div>
+                            <button class="pad-edit-btn" data-edit-key="${def.key}" title="${def.key} 키 편집">✎</button>
+                        </div>
+                        <div class="pad-chord-name mono">${chordName}</div>
+                        <div class="pad-notes mono">${notes.join(' ')}</div>
+                    </div>
+                `;
+            };
+
+            topRowGrid.innerHTML = TOP_ROW_DEF.map(makePad).join('');
+            midRowGrid.innerHTML = MID_ROW_DEF.map(makePad).join('');
+            botRowGrid.innerHTML = BOT_ROW_DEF.map(makePad).join('');
+
+            document.querySelectorAll('.chord-pad').forEach(pad => {
+                const k = pad.dataset.key;
+                pad.addEventListener('pointerdown', (e) => {
+                    if (e.target.closest('.pad-edit-btn')) return;
+                    e.preventDefault();
+                    if (isEditMode) openChordEditor(k);
+                    else triggerChordPress(k);
+                });
+                pad.addEventListener('pointerup', () => triggerChordRelease(k));
+                pad.addEventListener('pointerleave', () => triggerChordRelease(k));
+                pad.addEventListener('pointercancel', () => triggerChordRelease(k));
+            });
+
+            document.querySelectorAll('.pad-edit-btn').forEach(btn => {
+                btn.addEventListener('pointerdown', e => e.stopPropagation());
+                btn.addEventListener('click', e => {
+                    e.stopPropagation();
+                    openChordEditor(btn.dataset.editKey);
+                });
+            });
+
+            updateLatchedPadUI();
+            renderSheetCards();
+        }
+
+        // C2 ~ C6 (29개 흰건반 + 검은건반 오버레이)
+        function buildPianoVisualizer() {
+            const whiteLetters = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+            const blackAfterWhite = { 'C': 'C#', 'D': 'D#', 'F': 'F#', 'G': 'G#', 'A': 'A#' };
+            let whiteHTML = '';
+            let blackHTML = '';
+            let whiteIndex = 0;
+
+            for (let oct = 2; oct <= 6; oct++) {
+                for (let i = 0; i < whiteLetters.length; i++) {
+                    const letter = whiteLetters[i];
+                    if (oct === 6 && letter !== 'C') break;
+
+                    const fullNote = `${letter}${oct}`;
+                    whiteHTML += `
+                        <div class="white-key" data-note="${fullNote}">
+                            ${letter === 'C' ? `<span class="c-label">${fullNote}</span>` : ''}
+                        </div>
+                    `;
+
+                    if (!(oct === 6 && letter === 'C') && blackAfterWhite[letter]) {
+                        const sharpNote = `${blackAfterWhite[letter]}${oct}`;
+                        const leftPct = (whiteIndex + 0.65) * (100 / 29);
+                        blackHTML += `<div class="black-key" data-note="${sharpNote}" style="left: ${leftPct}%;"></div>`;
+                    }
+                    whiteIndex++;
+                }
+            }
+
+            pianoWhiteLayer.innerHTML = whiteHTML;
+            pianoBlackLayer.innerHTML = blackHTML;
+        }
+
+        function updatePianoVisualizer() {
+            const sounding = new Set([...activeNoteCounts.keys(), ...sustainedNotes.values()]);
+            const sorted = Array.from(sounding).sort((a, b) => (noteToMidi(a) || 0) - (noteToMidi(b) || 0));
+            const lowestBass = sorted.length > 0 ? sorted[0] : null;
+
+            const allKeys = document.querySelectorAll('.white-key, .black-key');
+            allKeys.forEach(el => {
+                const n = el.dataset.note;
+                el.classList.remove('active', 'active-bass');
+                if (sounding.has(n)) {
+                    if (n === lowestBass) el.classList.add('active-bass');
+                    else el.classList.add('active');
+                }
+            });
+
+            if (sorted.length > 0) {
+                activeNotesText.textContent = sorted.join('  ');
+            } else {
+                activeChordName.textContent = '—';
+                activeNotesText.textContent = '키를 눌러 코드를 연주하세요';
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 10. 커스텀 코드 편집 모달 (3개 탭)
+         * ============================================================================
+         */
+        function openChordEditor(keyChar) {
+            panicAllNotesOff();
+            editingKey = keyChar;
+            modalKeyBadge.textContent = keyChar;
+            symbolError.classList.remove('show');
+            directError.classList.remove('show');
+
+            const def = PAD_BY_KEY[keyChar];
+            const { chordName, notes } = getChordData(def);
+            const existing = customChords[keyChar];
+
+            symbolInput.value = chordName.replace(/\s*\(Hi\)\s*$/i, '');
+            symbolOctaveSelect.value = existing && existing.octave ? String(existing.octave) : String(3 + (def.octOffset || 0));
+            directLabelInput.value = chordName;
+            directNotesInput.value = notes.join(', ');
+
+            if (existing && existing.mode === 'builder') {
+                builderRootSelect.value = existing.root || 'C';
+                builderOctaveSelect.value = String(existing.octave || 3);
+                builderQualitySelect.value = existing.quality || 'maj7';
+                builderBassSelect.value = existing.bass || '';
+                setModalTab('builder');
+            } else if (existing && existing.mode === 'direct') {
+                setModalTab('direct');
+            } else if (existing && existing.mode === 'symbol') {
+                symbolInput.value = existing.label || chordName;
+                symbolOctaveSelect.value = String(existing.octave || 3);
+                setModalTab('symbol');
+            } else {
+                const parsed = parseChordSymbol(chordName, 3 + (def.octOffset || 0));
+                if (parsed) {
+                    builderRootSelect.value = DISPLAY_NOTES[NOTE_TO_INDEX[parsed.root.toUpperCase()]] || 'C';
+                    builderOctaveSelect.value = String(parsed.octave);
+                    if (CHORD_INTERVAL_MAP[def.quality]) builderQualitySelect.value = def.quality;
+                    builderBassSelect.value = parsed.bass ? (DISPLAY_NOTES[NOTE_TO_INDEX[parsed.bass.toUpperCase()]] || '') : '';
+                }
+                setModalTab('symbol');
+            }
+
+            chordEditorModal.classList.add('open');
+            updateModalPreview();
+        }
+
+        function closeChordEditor() {
+            editingKey = null;
+            chordEditorModal.classList.remove('open');
+        }
+
+        function setModalTab(tab) {
+            activeTab = tab;
+            [tabSymbolBtn, tabBuilderBtn, tabDirectBtn].forEach(b => b.classList.remove('active'));
+            [panelSymbol, panelBuilder, panelDirect].forEach(p => p.classList.remove('active'));
+
+            if (tab === 'symbol') {
+                tabSymbolBtn.classList.add('active');
+                panelSymbol.classList.add('active');
+            } else if (tab === 'builder') {
+                tabBuilderBtn.classList.add('active');
+                panelBuilder.classList.add('active');
+            } else {
+                tabDirectBtn.classList.add('active');
+                panelDirect.classList.add('active');
+            }
+            updateModalPreview();
+        }
+
+        function getModalConfig() {
+            if (activeTab === 'symbol') {
+                const oct = parseInt(symbolOctaveSelect.value, 10);
+                const parsed = parseChordSymbol(symbolInput.value, oct);
+                if (!parsed) return { valid: false };
+                return { valid: true, mode: 'symbol', ...parsed };
+            } else if (activeTab === 'builder') {
+                const root = builderRootSelect.value;
+                const octave = parseInt(builderOctaveSelect.value, 10);
+                const quality = builderQualitySelect.value;
+                const bass = builderBassSelect.value;
+                const notes = buildChordNotes(root, octave, quality, bass);
+                const label = formatChordName(root, quality, bass);
+                return { valid: true, mode: 'builder', root, octave, quality, bass, label, notes };
+            } else {
+                const notes = parseDirectNotes(directNotesInput.value);
+                if (!notes) return { valid: false };
+                const label = directLabelInput.value.trim() || 'Custom';
+                return { valid: true, mode: 'direct', label, notes };
+            }
+        }
+
+        function updateModalPreview() {
+            const cfg = getModalConfig();
+            symbolError.classList.remove('show');
+            directError.classList.remove('show');
+
+            if (cfg.valid) {
+                modalPreviewName.textContent = cfg.label;
+                modalPreviewNotes.textContent = cfg.notes.join(' · ');
+            } else {
+                modalPreviewName.textContent = '형식 오류';
+                modalPreviewNotes.textContent = '올바른 코드명 또는 음표를 입력해 주세요';
+                if (activeTab === 'symbol' && symbolInput.value.trim()) symbolError.classList.add('show');
+                if (activeTab === 'direct' && directNotesInput.value.trim()) directError.classList.add('show');
+            }
+        }
+
+        previewSoundBtn.addEventListener('click', async () => {
+            const cfg = getModalConfig();
+            if (!cfg.valid) return;
+            if (!audioReady) await initAudio();
+            getActiveSynth().triggerAttackRelease(cfg.notes, '2n', Tone.now());
+        });
+
+        saveModalBtn.addEventListener('click', () => {
+            if (!editingKey) return;
+            const cfg = getModalConfig();
+            if (!cfg.valid) {
+                updateModalPreview();
+                return;
+            }
+
+            if (cfg.mode === 'direct') {
+                customChords[editingKey] = { mode: 'direct', label: cfg.label, notes: cfg.notes };
+            } else if (cfg.mode === 'symbol') {
+                customChords[editingKey] = { mode: 'symbol', label: cfg.label, root: cfg.root, octave: cfg.octave, intervals: cfg.intervals, bass: cfg.bass || '' };
+            } else {
+                customChords[editingKey] = { mode: 'builder', root: cfg.root, octave: cfg.octave, quality: cfg.quality, bass: cfg.bass || '' };
+            }
+
+            saveCustomChords();
+            renderPads();
+            showToast(`[${editingKey}] 키가 ${cfg.label}로 저장되었습니다`);
+            closeChordEditor();
+        });
+
+        resetSingleKeyBtn.addEventListener('click', () => {
+            if (!editingKey) return;
+            delete customChords[editingKey];
+            saveCustomChords();
+            renderPads();
+            showToast(`[${editingKey}] 키가 기본값으로 복원되었습니다`);
+            closeChordEditor();
+        });
+
+        tabSymbolBtn.addEventListener('click', () => setModalTab('symbol'));
+        tabBuilderBtn.addEventListener('click', () => setModalTab('builder'));
+        tabDirectBtn.addEventListener('click', () => setModalTab('direct'));
+        [symbolInput, symbolOctaveSelect, builderRootSelect, builderOctaveSelect, builderQualitySelect, builderBassSelect, directLabelInput, directNotesInput]
+            .forEach(el => el.addEventListener('input', updateModalPreview));
+        closeModalBtn.addEventListener('click', closeChordEditor);
+        cancelModalBtn.addEventListener('click', closeChordEditor);
+        chordEditorModal.addEventListener('click', (e) => {
+            if (e.target === chordEditorModal) closeChordEditor();
+        });
+
+        /**
+         * ============================================================================
+         * 11. 전역 키보드 및 UI 컨트롤 이벤트
+         * ============================================================================
+         */
+        function isInputFocusedOrModalOpen(e) {
+            if (
+                chordEditorModal.classList.contains('open') ||
+                autoAssignModal.classList.contains('open') ||
+                presetManagerModal.classList.contains('open')
+            ) {
+                return true;
+            }
+            const tag = e.target && e.target.tagName;
+            return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (chordEditorModal.classList.contains('open')) {
+                    closeChordEditor();
+                    return;
+                }
+                if (autoAssignModal.classList.contains('open')) {
+                    closeAutoAssignModal();
+                    return;
+                }
+                if (presetManagerModal.classList.contains('open')) {
+                    closePresetModal();
+                    return;
+                }
+            }
+            if (isInputFocusedOrModalOpen(e)) return;
+            if (e.repeat) return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                setSustain(true);
+                return;
+            }
+            if (e.key === '[') {
+                e.preventDefault();
+                changeOctave(-1);
+                return;
+            }
+            if (e.key === ']') {
+                e.preventDefault();
+                changeOctave(1);
+                return;
+            }
+
+            // 양손 분리 모드일 때: 방향키 / Numpad / Enter를 오른손 주법으로 사용
+            if (isSplitMode) {
+                if (e.key === 'ArrowDown' || e.code === 'Numpad2') {
+                    e.preventDefault();
+                    triggerRightHandAction('bass');
+                    return;
+                }
+                if (e.key === 'ArrowLeft' || e.code === 'Numpad4') {
+                    e.preventDefault();
+                    triggerRightHandAction('arpUp');
+                    return;
+                }
+                if (e.key === 'ArrowRight' || e.code === 'Numpad6') {
+                    e.preventDefault();
+                    triggerRightHandAction('upper');
+                    return;
+                }
+                if (e.key === 'ArrowUp' || e.code === 'Numpad8') {
+                    e.preventDefault();
+                    triggerRightHandAction('full');
+                    return;
+                }
+                if (e.key === 'Enter' || e.code === 'Numpad0') {
+                    e.preventDefault();
+                    triggerRightHandAction('high');
+                    return;
+                }
+            } else {
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    changeOctave(-1);
+                    return;
+                }
+                if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    changeOctave(1);
+                    return;
+                }
+            }
+
+            const k = e.key.toUpperCase();
+            if (PAD_BY_KEY[k]) {
+                e.preventDefault();
+                triggerChordPress(k);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (isInputFocusedOrModalOpen(e)) return;
+            if (e.code === 'Space') {
+                setSustain(false);
+                return;
+            }
+            const k = e.key.toUpperCase();
+            if (PAD_BY_KEY[k]) triggerChordRelease(k);
+        });
+
+        window.addEventListener('blur', () => {
+            setSustain(false);
+            panicAllNotesOff();
+        });
+
+        function setSustain(state) {
+            isSustainOn = state;
+            sustainState.textContent = state ? 'ON' : 'OFF';
+            sustainBtn.classList.toggle('btn-active-green', state);
+            if (!state) releaseSustained();
+        }
+
+        function changeOctave(delta) {
+            const next = Math.max(-2, Math.min(2, octaveShift + delta));
+            if (next === octaveShift) return;
+            panicAllNotesOff();
+            octaveShift = next;
+            octaveDisplay.textContent = octaveShift > 0 ? `+${octaveShift}` : String(octaveShift);
+            renderPads();
+        }
+
+        audioStartBtn.addEventListener('click', initAudio);
+        sustainBtn.addEventListener('click', () => setSustain(!isSustainOn));
+        splitModeBtn.addEventListener('click', () => {
+            panicAllNotesOff();
+            isSplitMode = !isSplitMode;
+            splitModeState.textContent = isSplitMode ? 'ON' : 'OFF';
+            splitModeBtn.classList.toggle('btn-active-amber', isSplitMode);
+            rhPanel.classList.toggle('visible', isSplitMode);
+            updateLatchedPadUI();
+            showToast(isSplitMode ? '양손 분리 모드 ON (왼손: 코드 / 오른손: 방향키·넘패드)' : '양손 분리 모드 OFF (기본 풀 코드)');
+        });
+        document.querySelectorAll('.rh-btn').forEach(btn => {
+            btn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                triggerRightHandAction(btn.dataset.action);
+            });
+        });
+        octDownBtn.addEventListener('click', () => changeOctave(-1));
+        octUpBtn.addEventListener('click', () => changeOctave(1));
+        panicBtn.addEventListener('click', panicAllNotesOff);
+
+        editModeBtn.addEventListener('click', () => {
+            isEditMode = !isEditMode;
+            editModeBtn.textContent = `✎ 코드 편집 모드: ${isEditMode ? 'ON' : 'OFF'}`;
+            editModeBtn.classList.toggle('btn-active-amber', isEditMode);
+            renderPads();
+        });
+
+        resetAllBtn.addEventListener('click', () => {
+            customChords = {};
+            saveCustomChords();
+            renderPads();
+            showToast('20개 패드가 모두 기본 코드로 초기화되었습니다');
+        });
+
+        instrumentSelect.addEventListener('change', (e) => {
+            panicAllNotesOff();
+            currentInstrument = e.target.value;
+            if (currentInstrument === 'piano') {
+                if (isSamplerLoaded && !isSamplerFailed) setSampleStatus('샘플 준비됨', '#4ade80');
+                else if (isSamplerFailed) setSampleStatus('폴백 신스', '#38bdf8');
+                else setSampleStatus(audioReady ? '샘플 로딩 중...' : '대기 중', '#fbbf24');
+            } else {
+                setSampleStatus('내장 신스', '#38bdf8');
+            }
+        });
+
+        keySelect.addEventListener('change', (e) => {
+            panicAllNotesOff();
+            currentKey = e.target.value;
+            renderPads();
+        });
+
+        volumeSlider.addEventListener('input', (e) => {
+            const db = Number(e.target.value);
+            volVal.textContent = `${db > 0 ? '+' : ''}${db} dB`;
+            if (masterVol) masterVol.volume.rampTo(db, 0.05);
+        });
+
+        reverbSlider.addEventListener('input', (e) => {
+            const pct = Number(e.target.value);
+            reverbVal.textContent = `${pct}%`;
+            if (reverb) reverb.wet.rampTo(pct / 100, 0.05);
+        });
+
+        sheetInput.addEventListener('input', () => parseAndRenderSheet(false));
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                sheetInput.value = btn.dataset.preset;
+                parseAndRenderSheet(true);
+            });
+        });
+
+        followToggleBtn.addEventListener('click', () => {
+            isFollowMode = !isFollowMode;
+            followToggleBtn.textContent = `따라치기: ${isFollowMode ? 'ON' : 'OFF'}`;
+            followToggleBtn.classList.toggle('btn-active-green', isFollowMode);
+            renderSheetCards();
+        });
+
+        sheetResetBtn.addEventListener('click', () => {
+            currentStepPos = 0;
+            renderSheetCards();
+        });
+
+        /**
+         * ============================================================================
+         * 12. 코드 일괄 입력 & 자동 할당 + 키 조합 저장/불러오기 기능
+         * ============================================================================
+         */
+        const KEY_ORDER_PRESETS = {
+            'mid-first': ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'Q', 'W', 'E', 'R', 'T', 'Y', 'Z', 'X', 'C', 'V', 'B', 'N'],
+            'top-first': ['Q', 'W', 'E', 'R', 'T', 'Y', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'Z', 'X', 'C', 'V', 'B', 'N']
+        };
+
+        function computeAutoAssignPlan() {
+            const raw = autoAssignInput.value || '';
+            const oct = parseInt(autoAssignOctaveSelect.value, 10) || 3;
+            const keyOrder = KEY_ORDER_PRESETS[autoAssignOrderSelect.value] || KEY_ORDER_PRESETS['mid-first'];
+
+            // 마디선(|)은 유지하고 공백/쉼표로 분리, 단독 하이픈(-)·화살표는 구분자로 무시
+            const tokens = raw
+                .replace(/\|/g, ' | ')
+                .split(/[\s,]+/)
+                .map(t => t.trim())
+                .filter(t => t && !/^(-+|–|—|->|=>|~)$/.test(t));
+
+            const assignedList = [];       // [{ key, parsed }]
+            const chordToKey = new Map();  // label -> key
+            const sheetOutput = [];        // ['A', 'S', '|', 'D', ...]
+            const invalidTokens = [];
+            const overflowChords = [];
+
+            tokens.forEach(tok => {
+                if (tok === '|') {
+                    sheetOutput.push('|');
+                    return;
+                }
+                const parsed = parseChordSymbol(tok, oct);
+                if (!parsed) {
+                    invalidTokens.push(tok);
+                    return;
+                }
+
+                const normKey = parsed.label.toLowerCase();
+                if (chordToKey.has(normKey)) {
+                    sheetOutput.push(chordToKey.get(normKey));
+                    return;
+                }
+
+                if (assignedList.length < keyOrder.length) {
+                    const targetKey = keyOrder[assignedList.length];
+                    chordToKey.set(normKey, targetKey);
+                    assignedList.push({ key: targetKey, parsed });
+                    sheetOutput.push(targetKey);
+                } else {
+                    overflowChords.push(parsed.label);
+                }
+            });
+
+            return { assignedList, sheetOutput, invalidTokens, overflowChords };
+        }
+
+        function updateAutoAssignPreview() {
+            const { assignedList, invalidTokens, overflowChords } = computeAutoAssignPlan();
+            autoAssignCount.textContent = `${assignedList.length} / 20 pads`;
+
+            if (assignedList.length === 0) {
+                autoAssignPreviewGrid.innerHTML = `<span style="font-size: 11.5px; color: var(--text-dim);">코드를 입력하면 각 키에 배치될 결과가 표시됩니다.</span>`;
+            } else {
+                autoAssignPreviewGrid.innerHTML = assignedList.map(item => `
+                    <span class="assign-chip mono">
+                        <span class="assign-chip-key">[${item.key}]</span>
+                        <span>${item.parsed.label}</span>
+                    </span>
+                `).join('');
+            }
+
+            const warnings = [];
+            if (invalidTokens.length > 0) {
+                warnings.push(`인식 불가 코드: ${invalidTokens.join(', ')}`);
+            }
+            if (overflowChords.length > 0) {
+                warnings.push(`20개 패드 초과로 제외됨: ${overflowChords.join(', ')}`);
+            }
+
+            if (warnings.length > 0) {
+                autoAssignWarning.textContent = warnings.join(' / ');
+                autoAssignWarning.classList.add('show');
+            } else {
+                autoAssignWarning.classList.remove('show');
+            }
+        }
+
+        function openAutoAssignModal() {
+            panicAllNotesOff();
+            autoAssignModal.classList.add('open');
+            updateAutoAssignPreview();
+            autoAssignInput.focus();
+        }
+
+        function closeAutoAssignModal() {
+            autoAssignModal.classList.remove('open');
+        }
+
+        autoAssignOpenBtn.addEventListener('click', openAutoAssignModal);
+        closeAutoAssignBtn.addEventListener('click', closeAutoAssignModal);
+        cancelAutoAssignBtn.addEventListener('click', closeAutoAssignModal);
+        autoAssignModal.addEventListener('click', (e) => {
+            if (e.target === autoAssignModal) closeAutoAssignModal();
+        });
+
+        [autoAssignInput, autoAssignOrderSelect, autoAssignOctaveSelect].forEach(el => {
+            el.addEventListener('input', updateAutoAssignPreview);
+            el.addEventListener('change', updateAutoAssignPreview);
+        });
+
+        autoAssignSampleBtn.addEventListener('click', () => {
+            autoAssignInput.value = 'C2 - G/B - Am7 - G7sus4 | Fmaj7 - C/E - Dm7 - G7 | Em7 - A7b9 - Dm9 - G13sus4';
+            updateAutoAssignPreview();
+        });
+
+        applyAutoAssignBtn.addEventListener('click', () => {
+            const { assignedList, sheetOutput } = computeAutoAssignPlan();
+            if (assignedList.length === 0) {
+                autoAssignWarning.textContent = '할당할 유효한 코드를 1개 이상 입력해 주세요.';
+                autoAssignWarning.classList.add('show');
+                return;
+            }
+
+            if (autoAssignResetCheck.checked) {
+                customChords = {};
+            }
+
+            assignedList.forEach(({ key, parsed }) => {
+                customChords[key] = {
+                    mode: 'symbol',
+                    label: parsed.label,
+                    root: parsed.root,
+                    octave: parsed.octave,
+                    intervals: parsed.intervals,
+                    bass: parsed.bass || ''
+                };
+            });
+
+            saveCustomChords();
+
+            if (autoAssignSheetCheck.checked && sheetOutput.length > 0) {
+                // 키 사이를 깔끔하게 하이픈(-)으로 연결, 마디선(|) 유지
+                const formatted = sheetOutput
+                    .join(' ')
+                    .replace(/\s*\|\s*/g, ' | ')
+                    .replace(/([A-Z])\s+(?=[A-Z])/g, '$1 - ');
+                sheetInput.value = formatted;
+                parseAndRenderSheet(true);
+            }
+
+            renderPads();
+            closeAutoAssignModal();
+            showToast(`${assignedList.length}개 코드가 패드에 자동 할당되었습니다`);
+        });
+
+        // 조합 저장 / 불러오기 모달 로직
+        function formatNowDate() {
+            const d = new Date();
+            const pad2 = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function renderPresetList() {
+            presetCountText.textContent = `${savedPresets.length}개`;
+
+            if (savedPresets.length === 0) {
+                presetListContainer.innerHTML = `<div class="preset-empty">아직 저장된 키 조합이 없습니다. 위 입력칸에 이름을 적어 현재 조합을 저장해 보세요.</div>`;
+                return;
+            }
+
+            presetListContainer.innerHTML = savedPresets.map(p => {
+                const customCount = Object.keys(p.customChords || {}).length;
+                return `
+                    <div class="preset-item">
+                        <div class="preset-item-info">
+                            <div class="preset-item-name">${escapeHtml(p.name)}</div>
+                            <div class="preset-item-meta mono">
+                                Key: ${escapeHtml(p.key || 'C')} · 커스텀 ${customCount}개 · ${escapeHtml(p.savedAt || '')}
+                            </div>
+                        </div>
+                        <div class="inline-group">
+                            <button class="btn btn-sm btn-active-cyan preset-load-btn" data-id="${p.id}">불러오기</button>
+                            <button class="btn btn-sm btn-danger preset-del-btn" data-id="${p.id}">삭제</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            presetListContainer.querySelectorAll('.preset-load-btn').forEach(btn => {
+                btn.addEventListener('click', () => loadPresetById(btn.dataset.id));
+            });
+            presetListContainer.querySelectorAll('.preset-del-btn').forEach(btn => {
+                btn.addEventListener('click', () => deletePresetById(btn.dataset.id));
+            });
+        }
+
+        function loadPresetById(id) {
+            const preset = savedPresets.find(p => p.id === id);
+            if (!preset) return;
+
+            panicAllNotesOff();
+            customChords = JSON.parse(JSON.stringify(preset.customChords || {}));
+            saveCustomChords();
+
+            currentKey = preset.key || 'C';
+            keySelect.value = currentKey;
+
+            octaveShift = typeof preset.octaveShift === 'number' ? preset.octaveShift : 0;
+            octaveDisplay.textContent = octaveShift > 0 ? `+${octaveShift}` : String(octaveShift);
+
+            if (preset.instrument) {
+                currentInstrument = preset.instrument;
+                instrumentSelect.value = currentInstrument;
+                instrumentSelect.dispatchEvent(new Event('change'));
+            }
+
+            if (typeof preset.sheet === 'string') {
+                sheetInput.value = preset.sheet;
+            }
+
+            parseAndRenderSheet(true);
+            renderPads();
+            closePresetModal();
+            showToast(`'${preset.name}' 조합을 불러왔습니다`);
+        }
+
+        function deletePresetById(id) {
+            const target = savedPresets.find(p => p.id === id);
+            savedPresets = savedPresets.filter(p => p.id !== id);
+            savePresetsToStorage();
+            renderPresetList();
+            if (target) showToast(`'${target.name}' 조합을 삭제했습니다`);
+        }
+
+        function openPresetModal() {
+            panicAllNotesOff();
+            presetError.classList.remove('show');
+            presetManagerModal.classList.add('open');
+            renderPresetList();
+            presetNameInput.focus();
+        }
+
+        function closePresetModal() {
+            presetManagerModal.classList.remove('open');
+        }
+
+        presetManagerOpenBtn.addEventListener('click', openPresetModal);
+        closePresetModalBtn.addEventListener('click', closePresetModal);
+        donePresetModalBtn.addEventListener('click', closePresetModal);
+        presetManagerModal.addEventListener('click', (e) => {
+            if (e.target === presetManagerModal) closePresetModal();
+        });
+
+        savePresetBtn.addEventListener('click', () => {
+            const name = presetNameInput.value.trim();
+            if (!name) {
+                presetError.classList.add('show');
+                presetNameInput.focus();
+                return;
+            }
+            presetError.classList.remove('show');
+
+            const newPreset = {
+                id: 'preset_' + Date.now(),
+                name,
+                savedAt: formatNowDate(),
+                key: currentKey,
+                octaveShift,
+                instrument: currentInstrument,
+                sheet: sheetInput.value,
+                customChords: JSON.parse(JSON.stringify(customChords))
+            };
+
+            savedPresets.unshift(newPreset);
+            savePresetsToStorage();
+            presetNameInput.value = '';
+            renderPresetList();
+            showToast(`'${name}' 조합이 저장되었습니다`);
+        });
+
+        presetNameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                savePresetBtn.click();
+            }
+        });
+
+        // 초기 렌더링
+        buildPianoVisualizer();
+        parseAndRenderSheet(true);
+        renderPads();
+    </script>
+</body>
+</html>
