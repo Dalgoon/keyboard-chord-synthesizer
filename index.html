@@ -1162,6 +1162,11 @@
                             <option value="ep">✨ Electric Piano</option>
                             <option value="strings">🎻 String Pad</option>
                             <option value="guitar">🎸 Acoustic Pluck</option>
+                            <option value="nylon">🪕 Nylon Guitar</option>
+                            <option value="organ">⛪ Warm Organ</option>
+                            <option value="bell">🔔 Celesta / Bell</option>
+                            <option value="lofi">📻 Lo-Fi Tape Pad</option>
+                            <option value="bassLayer">🔊 Warm Synth Brass</option>
                             <option value="lead">⚡ Synth Lead</option>
                         </select>
                     </div>
@@ -1212,6 +1217,12 @@
                     <button id="octDownBtn" class="btn btn-sm mono" title="단축키: [ 또는 ↓">- ([ / ↓)</button>
                     <span id="octaveDisplay" class="oct-badge mono">0</span>
                     <button id="octUpBtn" class="btn btn-sm mono" title="단축키: ] 또는 ↑">+ (] / ↑)</button>
+
+                    <span class="ctrl-label" style="margin-left: 8px; margin-right: 2px;" title="코드 이름은 그대로, 실제 소리만 반음 단위로 조절">Transpose</span>
+                    <button id="transDownBtn" class="btn btn-sm mono" title="반음 내리기 (-1)">-1</button>
+                    <span id="transposeDisplay" class="oct-badge mono" style="color: var(--accent-amber);">0</span>
+                    <button id="transUpBtn" class="btn btn-sm mono" title="반음 올리기 (+1)">+1</button>
+                    <button id="transResetBtn" class="btn btn-sm mono" title="트랜스포즈 0으로 초기화" style="padding: 4px 6px;">0</button>
 
                     <button id="sustainBtn" class="btn btn-sm" style="margin-left: 6px;">
                         <span class="mono" style="opacity: 0.75;">SPACE</span>
@@ -1276,15 +1287,15 @@
                 </div>
             </div>
             <div class="rh-grid">
-                <button class="rh-btn" data-action="bass" id="rhBtn-bass">
+                <button class="rh-btn" data-action="longArp" id="rhBtn-longArp">
                     <span class="rh-btn-key mono">↓ / Num 2</span>
-                    <span class="rh-btn-title">베이스 (Bass)</span>
-                    <span class="rh-btn-desc">낮은 근음 묵직하게</span>
+                    <span class="rh-btn-title">긴 아르페지오 ↗↘</span>
+                    <span class="rh-btn-desc">왕복 펼침화음 (발라드)</span>
                 </button>
                 <button class="rh-btn" data-action="arpUp" id="rhBtn-arpUp">
                     <span class="rh-btn-key mono">← / Num 4</span>
-                    <span class="rh-btn-title">아르페지오 ↗</span>
-                    <span class="rh-btn-desc">낮은음→높은음 뜯기</span>
+                    <span class="rh-btn-title">짧은 아르페지오 ↗</span>
+                    <span class="rh-btn-desc">빠르게 낮은음→높은음</span>
                 </button>
                 <button class="rh-btn" data-action="upper" id="rhBtn-upper">
                     <span class="rh-btn-key mono">→ / Num 6</span>
@@ -1710,6 +1721,7 @@
         let currentInstrument = 'piano';
         let currentKey = 'C';
         let octaveShift = 0;
+        let transposeShift = 0;
         let isSustainOn = false;
         let isEditMode = false;
         let isFollowMode = true;
@@ -1744,6 +1756,10 @@
         const octDownBtn = document.getElementById('octDownBtn');
         const octUpBtn = document.getElementById('octUpBtn');
         const octaveDisplay = document.getElementById('octaveDisplay');
+        const transDownBtn = document.getElementById('transDownBtn');
+        const transUpBtn = document.getElementById('transUpBtn');
+        const transResetBtn = document.getElementById('transResetBtn');
+        const transposeDisplay = document.getElementById('transposeDisplay');
         const sustainBtn = document.getElementById('sustainBtn');
         const sustainState = document.getElementById('sustainState');
         const splitModeBtn = document.getElementById('splitModeBtn');
@@ -1965,6 +1981,55 @@
             }).connect(leadFilter);
             instruments.lead.volume.value = -9;
 
+            // 6) Nylon Guitar (부드러운 어쿠스틱 핑거링)
+            const nylonFilter = new Tone.Filter(1450, 'lowpass').connect(reverb);
+            instruments.nylon = new Tone.PolySynth(Tone.Synth, {
+                maxPolyphony: 24,
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.012, decay: 0.55, sustain: 0.12, release: 0.9 }
+            }).connect(nylonFilter);
+            instruments.nylon.volume.value = 0;
+
+            // 7) Warm Organ (지속음이 풍부한 오르간)
+            const organFilter = new Tone.Filter(1800, 'lowpass').connect(reverb);
+            instruments.organ = new Tone.PolySynth(Tone.Synth, {
+                maxPolyphony: 24,
+                oscillator: { type: 'sine4' },
+                envelope: { attack: 0.025, decay: 0.15, sustain: 0.9, release: 0.22 }
+            }).connect(organFilter);
+            instruments.organ.volume.value = -4;
+
+            // 8) Celesta / Bell (맑고 영롱한 벨 계열)
+            instruments.bell = new Tone.PolySynth(Tone.FMSynth, {
+                maxPolyphony: 20,
+                harmonicity: 5.0,
+                modulationIndex: 2.5,
+                oscillator: { type: 'sine' },
+                envelope: { attack: 0.004, decay: 0.85, sustain: 0.05, release: 1.4 },
+                modulation: { type: 'sine' },
+                modulationEnvelope: { attack: 0.002, decay: 0.4, sustain: 0, release: 0.5 }
+            }).connect(reverb);
+            instruments.bell.volume.value = -6;
+
+            // 9) Lo-Fi Tape Pad (따뜻하고 몽환적인 패드)
+            const lofiChorus = new Tone.Chorus(1.2, 3.5, 0.45).connect(reverb).start();
+            const lofiFilter = new Tone.Filter(950, 'lowpass').connect(lofiChorus);
+            instruments.lofi = new Tone.PolySynth(Tone.Synth, {
+                maxPolyphony: 24,
+                oscillator: { type: 'fatsine', count: 3, spread: 16 },
+                envelope: { attack: 0.28, decay: 0.6, sustain: 0.72, release: 1.8 }
+            }).connect(lofiFilter);
+            instruments.lofi.volume.value = -2;
+
+            // 10) Warm Synth Brass (풍성한 브라스 코드)
+            const brassFilter = new Tone.Filter(1650, 'lowpass').connect(reverb);
+            instruments.bassLayer = new Tone.PolySynth(Tone.Synth, {
+                maxPolyphony: 24,
+                oscillator: { type: 'fatsawtooth', count: 2, spread: 12 },
+                envelope: { attack: 0.09, decay: 0.35, sustain: 0.62, release: 0.6 }
+            }).connect(brassFilter);
+            instruments.bassLayer.volume.value = -10;
+
             audioReady = true;
             audioStartBtn.classList.add('ready');
             audioBtnText.textContent = 'Audio Ready';
@@ -2010,6 +2075,19 @@
             if (midi === null) return noteStr;
             const shifted = Math.max(24, Math.min(96, midi + delta * 12));
             return midiToNote(shifted);
+        }
+
+        function shiftNoteSemitones(noteStr, semis) {
+            if (!semis) return noteStr;
+            const midi = noteToMidi(noteStr);
+            if (midi === null) return noteStr;
+            const shifted = Math.max(24, Math.min(96, midi + semis));
+            return midiToNote(shifted);
+        }
+
+        function applyTransposeToNotes(notes) {
+            if (!transposeShift) return notes;
+            return notes.map(n => shiftNoteSemitones(n, transposeShift));
         }
 
         function buildChordNotesFromIntervals(rootName, octave, intervals, bassName = '') {
@@ -2274,30 +2352,53 @@
             const bassNote = getSplitBassNote(notes);
             const upperNotes = notes.length > 1 ? notes.slice(1) : notes;
 
+            // Sustain이 ON이면 triggerAttack으로 음을 지속시키고 sustainedNotes에 추가
+            const playNote = (n, dur, time, vel) => {
+                if (isSustainOn) {
+                    sustainedNotes.add(n);
+                    synth.triggerAttack(n, time, vel);
+                    updatePianoVisualizer();
+                } else {
+                    synth.triggerAttackRelease(n, dur, time, vel);
+                }
+            };
+
             flashRhBtn(action);
             activeChordName.textContent = `${chordName} (${action})`;
 
-            if (action === 'bass') {
-                if (bassNote) synth.triggerAttackRelease(bassNote, '2n', now, 0.9);
+            const tNotes = applyTransposeToNotes(notes);
+            const tBass = bassNote ? shiftNoteSemitones(bassNote, transposeShift) : null;
+            const tUpper = tNotes.length > 1 ? tNotes.slice(1) : tNotes;
+
+            if (action === 'longArp') {
+                // 긴 아르페지오: 베이스 → 낮은음 → 높은음 → 한 옥타브 위 근음 → 다시 하행
+                const up = tBass && tBass !== tNotes[0] ? [tBass, ...tNotes] : [...tNotes];
+                const topOct = tNotes.length > 0 ? shiftNoteOctave(tNotes[0], 1) : null;
+                const down = up.slice(1).reverse();
+                const seq = topOct ? [...up, topOct, ...down] : [...up, ...down];
+                seq.forEach((n, idx) => {
+                    playNote(n, '2n', now + idx * 0.135, 0.64 + (idx === 0 ? 0.2 : Math.min(idx * 0.025, 0.16)));
+                });
             } else if (action === 'upper') {
                 // 약간의 스트럼 시간차(0.015s)로 자연스러운 컴핑
-                upperNotes.forEach((n, idx) => {
-                    synth.triggerAttackRelease(n, '4n', now + idx * 0.015, 0.72 + Math.random() * 0.1);
+                tUpper.forEach((n, idx) => {
+                    playNote(n, '4n', now + idx * 0.015, 0.72 + Math.random() * 0.1);
                 });
             } else if (action === 'arpUp') {
-                const arpList = bassNote && bassNote !== notes[0] ? [bassNote, ...notes] : notes;
+                // 짧은 아르페지오: 빠르게 상행
+                const arpList = tBass && tBass !== tNotes[0] ? [tBass, ...tNotes] : tNotes;
                 arpList.forEach((n, idx) => {
-                    synth.triggerAttackRelease(n, '2n', now + idx * 0.095, 0.68 + Math.min(idx * 0.04, 0.2));
+                    playNote(n, '2n', now + idx * 0.075, 0.68 + Math.min(idx * 0.04, 0.2));
                 });
             } else if (action === 'full') {
-                const fullList = bassNote && bassNote !== notes[0] ? [bassNote, ...notes] : notes;
+                const fullList = tBass && tBass !== tNotes[0] ? [tBass, ...tNotes] : tNotes;
                 fullList.forEach((n, idx) => {
-                    synth.triggerAttackRelease(n, '2n', now + idx * 0.022, idx === 0 ? 0.92 : 0.76);
+                    playNote(n, '2n', now + idx * 0.022, idx === 0 ? 0.92 : 0.76);
                 });
             } else if (action === 'high') {
-                const hiNotes = upperNotes.map(n => shiftNoteOctave(n, 1));
+                const hiNotes = tUpper.map(n => shiftNoteOctave(n, 1));
                 hiNotes.forEach((n, idx) => {
-                    synth.triggerAttackRelease(n, '2n', now + idx * 0.018, 0.75);
+                    playNote(n, '2n', now + idx * 0.018, 0.75);
                 });
             }
         }
@@ -2317,7 +2418,8 @@
                 updateLatchedPadUI();
 
                 const bassNote = getSplitBassNote(notes);
-                const playNotes = bassNote ? [bassNote] : notes.slice(0, 1);
+                const rawPlay = bassNote ? [bassNote] : notes.slice(0, 1);
+                const playNotes = applyTransposeToNotes(rawPlay);
                 pressedKeysNotes.set(keyChar, playNotes);
                 synth.triggerAttack(playNotes, Tone.now(), 0.92);
 
@@ -2334,11 +2436,11 @@
                 handleSheetFollow(keyChar);
                 return;
             }
+            const playNotes = applyTransposeToNotes(notes);
+            pressedKeysNotes.set(keyChar, playNotes);
+            synth.triggerAttack(playNotes, Tone.now());
 
-            pressedKeysNotes.set(keyChar, notes);
-            synth.triggerAttack(notes, Tone.now());
-
-            notes.forEach(n => {
+            playNotes.forEach(n => {
                 sustainedNotes.delete(n);
                 activeNoteCounts.set(n, (activeNoteCounts.get(n) || 0) + 1);
             });
@@ -2792,7 +2894,7 @@
             if (isSplitMode) {
                 if (e.key === 'ArrowDown' || e.code === 'Numpad2') {
                     e.preventDefault();
-                    triggerRightHandAction('bass');
+                    triggerRightHandAction('longArp');
                     return;
                 }
                 if (e.key === 'ArrowLeft' || e.code === 'Numpad4') {
@@ -2866,6 +2968,15 @@
             renderPads();
         }
 
+        function changeTranspose(delta) {
+            const next = delta === 0 ? 0 : Math.max(-12, Math.min(12, transposeShift + delta));
+            if (next === transposeShift && delta !== 0) return;
+            panicAllNotesOff();
+            transposeShift = next;
+            transposeDisplay.textContent = transposeShift > 0 ? `+${transposeShift}` : String(transposeShift);
+            showToast(transposeShift === 0 ? 'Transpose 초기화 (원키)' : `Transpose ${transposeDisplay.textContent} 반음 (코드명 유지)`);
+        }
+
         audioStartBtn.addEventListener('click', initAudio);
         sustainBtn.addEventListener('click', () => setSustain(!isSustainOn));
         splitModeBtn.addEventListener('click', () => {
@@ -2885,6 +2996,9 @@
         });
         octDownBtn.addEventListener('click', () => changeOctave(-1));
         octUpBtn.addEventListener('click', () => changeOctave(1));
+        transDownBtn.addEventListener('click', () => changeTranspose(-1));
+        transUpBtn.addEventListener('click', () => changeTranspose(1));
+        transResetBtn.addEventListener('click', () => changeTranspose(0));
         panicBtn.addEventListener('click', panicAllNotesOff);
 
         editModeBtn.addEventListener('click', () => {
@@ -3172,6 +3286,9 @@
             octaveShift = typeof preset.octaveShift === 'number' ? preset.octaveShift : 0;
             octaveDisplay.textContent = octaveShift > 0 ? `+${octaveShift}` : String(octaveShift);
 
+            transposeShift = typeof preset.transposeShift === 'number' ? preset.transposeShift : 0;
+            transposeDisplay.textContent = transposeShift > 0 ? `+${transposeShift}` : String(transposeShift);
+
             if (preset.instrument) {
                 currentInstrument = preset.instrument;
                 instrumentSelect.value = currentInstrument;
@@ -3230,6 +3347,7 @@
                 savedAt: formatNowDate(),
                 key: currentKey,
                 octaveShift,
+                transposeShift,
                 instrument: currentInstrument,
                 sheet: sheetInput.value,
                 customChords: JSON.parse(JSON.stringify(customChords))
